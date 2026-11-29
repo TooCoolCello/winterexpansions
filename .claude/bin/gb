@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# gb: quiet Gradle. The full output goes to .claude/logs/gradle-last.log; stdout gets one OK line, or on failure
+# only the javac errors, failed tests, GameTest failures and Gradle's "What went wrong" (60 lines at most).
+# Usage: bash .claude/bin/gb [tasks...]   (default: build). Exit code: Gradle's; 75 = another run is still going.
+
+# Count as "another run" also a JVM matching this text that outlives its gradlew client (a game run). '' = gradlew only.
+BUSY_EXTRA='fml.modFolders=winterexpansions'
+
+for d in "$CLAUDE_PROJECT_DIR" "$(git rev-parse --show-toplevel 2>/dev/null)"; do
+  [ -n "$d" ] && cd "$d" 2>/dev/null && break
+done
+[ -f ./gradlew ] || { echo "FAILED: no ./gradlew in $(pwd)"; exit 1; }
+[ $# -gt 0 ] || set -- build
+LOG=.claude/logs/gradle-last.log
+OK=.claude/logs/gradle-ok   # the tasks of the last green run; the Stop gate skips Gradle when it is newer than .dirty
+mkdir -p .claude/logs
+
+# One Gradle or game run per repo at a time (CLAUDE.md hard rule): this repo's gradlew client, or BUSY_EXTRA.
+# ponytail: a process scan per call (about 2 s via PowerShell on Windows); a lock file would miss runs started elsewhere.
+root=$(pwd -W 2>/dev/null || pwd)
+lower() { tr 'A-Z\\' 'a-z/'; }
+if command -v powershell.exe >/dev/null 2>&1; then
+  procs=$(powershell.exe -NoProfile -NonInteractive -Command 'Get-CimInstance Win32_Process | Where-Object Name -match "^javaw?\.exe$" | ForEach-Object { "$($_.ProcessId)`t$($_.CommandLine)" }' 2>/dev/null)
+else
+  procs=$(ps -eo pid=,args= 2>/dev/null | sed 's/^ *\([0-9]*\) /\1	/')
+fi
+wrapper="$(printf '%s' "$root" | lower)/gradle/wrapper/gradle-wrapper.jar"
+extra=$(printf '%s' "${BUSY_EXTRA:-$wrapper}" | lower)
+busy=$(printf '%s\n' "$procs" | lower | grep -F -e "$wrapper" -e "$extra" | cut -f1 | tr -d '\r' | tr '\n' ' ')
+if [ -n "$busy" ]; then
+  echo "BUSY: a Gradle or game run of this repo is still going (pid ${busy% }). One run at a time: wait for it to end."
+  exit 75
+fi
+
+rm -f "$OK"
+SECONDS=0
+./gradlew "$@" --console=plain > "$LOG" 2>&1
+rc=$?
+secs=$SECONDS
+
+if [ $rc -eq 0 ]; then
+  printf '%s\n' "$*" > "$OK"
+  echo "OK: $* (${secs}s, $(grep -cE '(^|: )warning:' "$LOG") warnings). Full log: $LOG"
+  exit 0
+fi
+
+echo "FAILED: $* (${secs}s). Full log: $LOG"
+body=$(awk -v r1="$root/" -v r2="$(pwd)/" '
+  function strip(s,   k, p, i) {
+    for (k = 1; k <= 3; k++) { p = pre[k]
+      while ((i = index(s, p)) > 0) s = substr(s, 1, i - 1) substr(s, i + length(p)) }
+    return s
+  }
+  BEGIN { pre[1] = r1; pre[2] = r2; pre[3] = r1; gsub("/", "\\", pre[3]) }   # C:/x/, /c/x/, C:\x\
+  { sub(/\r$/, ""); line = strip($0) }
+  /^\* What went wrong:/ { www = 1 }
+  /^\* Try:/ { www = 0; cc = 0 }
+  cc { next }                                                  # javac output repeated in "What went wrong"
+  /\.java:[0-9]+: error:/ { print line; more = 3; next }      # javac error + source, caret, symbol
+  / > .* FAILED$/ { print line; more = 1; next }               # a unit test + its exception line
+  /ERROR\] \[minecraft\/LogTestReporter\]|required tests failed|GameTestServer\]: +- / {   # GameTest: why, then the list
+    sub(/^\[[0-9:]+\] \[[^]]*\] \[[^]]*\]: /, "", line); print line; next }
+  www || more > 0 { print line; more--; if (line ~ /Compilation failed; see the compiler/) cc = 1 }
+' "$LOG" | awk 'NF { t = $0; gsub(/[[:space:]]/, "", t); if (length(t) > 3 && seen[$0]++) next; print }')
+[ -n "$body" ] || body=$(tail -n 15 "$LOG")   # nothing matched (a daemon crash, say): the log's end
+n=$(printf '%s\n' "$body" | wc -l)
+if [ "$n" -gt 59 ]; then
+  printf '%s\n' "$body" | head -n 58
+  echo "... $((n - 58)) more lines: see $LOG"
+else
+  printf '%s\n' "$body"
+fi
+exit $rc

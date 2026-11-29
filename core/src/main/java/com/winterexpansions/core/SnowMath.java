@@ -1,0 +1,89 @@
+package com.winterexpansions.core;
+
+/**
+ * Deterministic snow depth per column. No Minecraft types: the server, every client and every LoD adapter run this
+ * same code on the same inputs and get the same answer.
+ *
+ * <p>Vanilla adds a snow layer to a random column of each chunk with chance 1/16 per tick while it snows, so a column
+ * gets layers at rate 1/4096 per snowing tick: a Poisson process. Instead of rolling dice per tick, each column draws
+ * one uniform number u from a hash of (salt, x, z, year) and the layer count is the inverse Poisson CDF of u at the
+ * column's accumulated lambda. For a fixed u that count never goes down as lambda grows, so buildup is monotonic and
+ * revisiting a chunk later gives exactly what ticking it all along would have looked like statistically.
+ */
+public final class SnowMath {
+    /** Snowing ticks per expected layer in vanilla (16 chunk rolls x 256 columns). */
+    public static final double VANILLA_TICKS_PER_LAYER = 4096.0;
+
+    private SnowMath() {}
+
+    /** SplitMix64 finaliser: good avalanche, cheap. */
+    public static long mix(long z) {
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        return z ^ (z >>> 31);
+    }
+
+    /** Hash of a column for one snow year and one purpose ({@code stream} keeps snow, melt and ice draws independent). */
+    public static long columnHash(long salt, int x, int z, int year, int stream) {
+        long h = mix(salt ^ 0x9E3779B97F4A7C15L * (stream + 1));
+        h = mix(h ^ (x * 0x632BE59BD9B4E019L));
+        h = mix(h ^ (z * 0x85157AF5L));
+        return mix(h ^ year);
+    }
+
+    /** Uniform in [0, 1) from the top 53 bits. */
+    public static double unit(long hash) {
+        return (hash >>> 11) * 0x1.0p-53;
+    }
+
+    /**
+     * Smallest k with P(X <= k) >= u for X ~ Poisson(lambda), capped at {@code cap} (the loop stops there, so the cost
+     * is at most cap + 1 steps).
+     */
+    public static int inversePoisson(double u, double lambda, int cap) {
+        if (lambda <= 0) return 0;
+        if (lambda > 700) return cap; // exp(-lambda) underflows; P(X < cap) is 0 for any sane cap
+        double p = Math.exp(-lambda);
+        double cdf = p;
+        int k = 0;
+        while (cdf < u && k < cap) {
+            k++;
+            p *= lambda / k;
+            cdf += p;
+        }
+        return k;
+    }
+
+    /**
+     * Layers of snow on a column in one snow year: fallen layers (capped) minus melted layers, never below 0.
+     *
+     * @param lambdaSnow expected layers fallen this year (snowing ticks / 4096 x every multiplier)
+     * @param lambdaMelt expected layers melted this year
+     */
+    public static int layers(long salt, int x, int z, int year, double lambdaSnow, double lambdaMelt, int cap) {
+        int fallen = inversePoisson(unit(columnHash(salt, x, z, year, 0)), lambdaSnow, cap);
+        int melted = inversePoisson(unit(columnHash(salt, x, z, year, 1)), lambdaMelt, cap);
+        return Math.max(0, fallen - melted);
+    }
+
+    /**
+     * Smooth value noise in [0, 1] with features about {@code wavelength} blocks across (drifts). Bilinear over a
+     * hashed lattice with smoothstep weights.
+     */
+    public static double driftNoise(long salt, int x, int z, double wavelength) {
+        double fx = x / wavelength, fz = z / wavelength;
+        int x0 = (int) Math.floor(fx), z0 = (int) Math.floor(fz);
+        double tx = smooth(fx - x0), tz = smooth(fz - z0);
+        double a = unit(columnHash(salt, x0, z0, 0, 7)), b = unit(columnHash(salt, x0 + 1, z0, 0, 7));
+        double c = unit(columnHash(salt, x0, z0 + 1, 0, 7)), d = unit(columnHash(salt, x0 + 1, z0 + 1, 0, 7));
+        return lerp(tz, lerp(tx, a, b), lerp(tx, c, d));
+    }
+
+    private static double smooth(double t) {
+        return t * t * (3 - 2 * t);
+    }
+
+    private static double lerp(double t, double a, double b) {
+        return a + t * (b - a);
+    }
+}
