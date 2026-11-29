@@ -11,10 +11,19 @@ package com.winterexpansions.core;
  * revisiting a chunk later gives exactly what ticking it all along would have looked like statistically.
  */
 public final class SnowMath {
-    /** Snowing ticks per expected layer in vanilla (16 chunk rolls x 256 columns). */
+    /**
+     * Snowing ticks per expected layer in vanilla at the default randomTickSpeed 3. 1.21.1 ServerLevel.tickChunk
+     * rolls nextInt(48) == 0 randomTickSpeed times per chunk per tick, then tickPrecipitation picks one of 256 columns:
+     * 48 x 256 / 3 = 4096 (javap-checked on the NeoForge 21.1.263 jar).
+     */
     public static final double VANILLA_TICKS_PER_LAYER = 4096.0;
 
     private SnowMath() {}
+
+    /** Vanilla's snowing ticks per expected layer at a given randomTickSpeed (0 = never). */
+    public static double ticksPerLayer(int randomTickSpeed) {
+        return randomTickSpeed <= 0 ? Double.POSITIVE_INFINITY : 48.0 * 256.0 / randomTickSpeed;
+    }
 
     /** SplitMix64 finaliser: good avalanche, cheap. */
     public static long mix(long z) {

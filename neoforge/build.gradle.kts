@@ -34,12 +34,19 @@ configurations {
 
 repositories {
     maven("https://maven.neoforged.net/releases/")
+    exclusiveContent {
+        forRepository { maven("https://api.modrinth.com/maven") }
+        filter { includeGroup("maven.modrinth") }
+    }
 }
 
 dependencies {
     minecraft("com.mojang:minecraft:${prop("minecraft_version")}")
     if (obfuscated) "mappings"(loom.officialMojangMappings()) // string: 26.x nodes have no mappings configuration
     "neoForge"("net.neoforged:neoforge:${prop("neoforge_version")}")
+    // Serene Seasons + GlitchCore: compiled against, and loaded in dev runs; players install them themselves.
+    "modImplementation"("maven.modrinth:serene-seasons:${prop("serene_seasons_neoforge")}")
+    "modImplementation"("maven.modrinth:glitchcore:${prop("glitchcore_neoforge")}")
 
     commonDev(project(common.path, if (obfuscated) "namedElements" else "runtimeElements")) { isTransitive = false }
     commonDev(project(":core"))
@@ -58,7 +65,7 @@ tasks.jar {
 
 tasks.processResources {
     val keys = listOf("mod_id", "mod_name", "mod_version", "mod_license", "minecraft_version", "java_version",
-        "fabric_loader_version", "fabric_api_version", "neoforge_version")
+        "fabric_loader_version", "fabric_api_version", "neoforge_version", "serene_seasons_version")
     val props = keys.associateWith { prop(it) }
     inputs.properties(props)
     filesMatching(listOf("fabric.mod.json", "META-INF/neoforge.mods.toml")) { expand(props) }

@@ -20,6 +20,14 @@ architectury {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(prop("java_version"))
 
+repositories {
+    // Modrinth Maven: maven.modrinth:<slug>:<version id>. Only that group comes from it.
+    exclusiveContent {
+        forRepository { maven("https://api.modrinth.com/maven") }
+        filter { includeGroup("maven.modrinth") }
+    }
+}
+
 dependencies {
     minecraft("com.mojang:minecraft:${prop("minecraft_version")}")
     if (obfuscated) "mappings"(loom.officialMojangMappings()) // string: 26.x nodes have no mappings configuration
@@ -27,6 +35,10 @@ dependencies {
     // Compile-only, for the Mixin/ASM API used by common mixins (Architectury template practice); never shipped.
     // Common code must not import net.fabricmc.* from it.
     (if (obfuscated) "modCompileOnly" else "compileOnly")("net.fabricmc:fabric-loader:${prop("fabric_loader_version")}")
+    // Serene Seasons (required at runtime, D3): its API is the same on both loaders, so common compiles against the
+    // Fabric build. Touched only from compat/SereneSeasonsCompat.
+    (if (obfuscated) "modCompileOnly" else "compileOnly")("maven.modrinth:serene-seasons:${prop("serene_seasons_fabric")}")
+    (if (obfuscated) "modCompileOnly" else "compileOnly")("maven.modrinth:glitchcore:${prop("glitchcore_fabric")}")
 }
 
 // The Architectury transformer recomputes stack frames, so it must load core's classes. It uses this configuration when

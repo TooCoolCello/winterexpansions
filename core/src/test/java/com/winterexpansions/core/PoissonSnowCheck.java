@@ -41,6 +41,7 @@ class PoissonSnowCheck {
     @Test
     void meanMatchesVanillaRate() {
         // 4096 snowing ticks = one expected layer, like vanilla's 1/16 chunk roll over 256 columns.
+        assertEquals(SnowMath.VANILLA_TICKS_PER_LAYER, SnowMath.ticksPerLayer(3));
         double lambda = 3 * 4096 / SnowMath.VANILLA_TICKS_PER_LAYER;
         long sum = 0;
         int n = 100_000;

@@ -35,11 +35,22 @@ configurations {
 // No-remap nodes have no mod* configurations: mods are plain dependencies there.
 val modImpl = if (obfuscated) "modImplementation" else "implementation"
 
+repositories {
+    // Modrinth Maven: maven.modrinth:<slug>:<version id>. Only that group comes from it.
+    exclusiveContent {
+        forRepository { maven("https://api.modrinth.com/maven") }
+        filter { includeGroup("maven.modrinth") }
+    }
+}
+
 dependencies {
     minecraft("com.mojang:minecraft:${prop("minecraft_version")}")
     if (obfuscated) "mappings"(loom.officialMojangMappings()) // string: 26.x nodes have no mappings configuration
     modImpl("net.fabricmc:fabric-loader:${prop("fabric_loader_version")}")
     modImpl("net.fabricmc.fabric-api:fabric-api:${prop("fabric_api_version")}")
+    // Serene Seasons + GlitchCore: compiled against, and loaded in dev runs; players install them themselves.
+    modImpl("maven.modrinth:serene-seasons:${prop("serene_seasons_fabric")}")
+    modImpl("maven.modrinth:glitchcore:${prop("glitchcore_fabric")}")
 
     commonDev(project(common.path, if (obfuscated) "namedElements" else "runtimeElements")) { isTransitive = false }
     commonDev(project(":core"))
@@ -58,7 +69,7 @@ tasks.jar {
 
 tasks.processResources {
     val keys = listOf("mod_id", "mod_name", "mod_version", "mod_license", "minecraft_version", "java_version",
-        "fabric_loader_version", "fabric_api_version", "neoforge_version")
+        "fabric_loader_version", "fabric_api_version", "neoforge_version", "serene_seasons_version")
     val props = keys.associateWith { prop(it) }
     inputs.properties(props)
     filesMatching(listOf("fabric.mod.json", "META-INF/neoforge.mods.toml")) { expand(props) }

@@ -6,7 +6,7 @@
 Item 1 (snow everywhere) on NeoForge, then ice (D4), then compat, then exact LoD snow (D5).
 
 ## Build
-OK: build (7s, 0 warnings). Full log: .claude/logs/gradle-last.log
+OK: build (16s, 0 warnings). Full log: .claude/logs/gradle-last.log
 
 ## Done this session
 - Repo from the Minecraft Mods Template; Heartwrought's Stonecutter + Architectury build, one node `1.21.1` (D1).
@@ -14,10 +14,9 @@ OK: build (7s, 0 warnings). Full log: .claude/logs/gradle-last.log
 - Plan written as D3-D6 in `DECISIONS.md`.
 
 ## Next up
-1. Verify vanilla 1.21.1 `ServerLevel.tickChunk` / `tickPrecipitation` (rate 1/16 per chunk, snow and freeze parts) with `minecraft-dev`.
-2. Add Serene Seasons + GlitchCore as compile/dev-runtime deps (Modrinth Maven); compat class `compat/SereneSeasonsCompat`.
-3. Weather log (SavedData per dimension), chunk mark (NeoForge attachment), config (Gson), snow updater + catch-up on load.
-4. Dev-only perf test mod (file-driven, no input) that times ours against vanilla + Serene Seasons melt + SRM in one run.
+1. (done: vanilla rate javap-checked; Serene Seasons deps + `compat/SereneSeasonsCompat`.)
+2. Weather log (SavedData per dimension), chunk mark (NeoForge attachment), config (Gson), snow updater + catch-up on load.
+3. Dev-only perf test mod (file-driven, no input) that times ours against vanilla + Serene Seasons melt + SRM in one run.
 
 ## Traps & decisions
 - gb cds to `$CLAUDE_PROJECT_DIR`: from a session rooted elsewhere run `CLAUDE_PROJECT_DIR=<repo> bash .claude/bin/gb`.
