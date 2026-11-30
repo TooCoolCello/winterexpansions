@@ -65,7 +65,7 @@ name it. Do not replace it silently with guesswork.
 - Rules and money: unit tests on `core` and GameTests. They must run the same code the server runs.
 - Behaviour in game: a GameTest or a text dump first (`ui-test-text-first`). A look in the real game: Eyes & Hands.
   A check that must run again later: a scripted client run (see `docs/DEVELOPMENT.md`), never a manual step.
-- Two real players: an Eyes & Hands multiplayer session (`game_launch {"clients": 2}`).
+- Two real players: an Eyes & Hands multiplayer session (`game_launch {"clients": 2}`) once its server run is wired (not yet: D7).
 - Art: the carson-toolkit hooks run texlint and modelshot on every texture and model written. Fix what they report
   before going on. This mod's texture families: `~/ClaudeProjects/carson-toolkit/plugin/hooks/texlint-families.json`.
 - A public API change: bump its version in the docs and in code together.

@@ -4,7 +4,7 @@
 # Usage: bash .claude/bin/gb [tasks...]   (default: build). Exit code: Gradle's; 75 = another run is still going.
 
 # Count as "another run" also a JVM matching this text that outlives its gradlew client (a game run). '' = gradlew only.
-BUSY_EXTRA='fml.modFolders=winterexpansions'
+BUSY_EXTRA='winterexpansions/.gradle/loom-cache'  # Loom puts no fml.modFolders on the command line; every run of this repo has its launch.cfg path
 
 for d in "$CLAUDE_PROJECT_DIR" "$(git rev-parse --show-toplevel 2>/dev/null)"; do
   [ -n "$d" ] && cd "$d" 2>/dev/null && break

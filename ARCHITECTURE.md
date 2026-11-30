@@ -48,4 +48,5 @@ The server decides all snow and ice. Clients only get what LoD adapters need to 
 
 ## 8. Dev-only tools
 
-(Eyes & Hands and other dev mods: which run loads them, and the build task that keeps them out of the jar.)
+Eyes & Hands (`eyesandhands/`, NeoForge only, D7): the `eyes` source set of `:neoforge`, loaded by the `clientEyes` run alone
+(that run's own Loom `mods` list replaces the global one). `verifyNoEyes` on `check` fails if the release jar names it.

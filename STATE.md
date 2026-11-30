@@ -23,6 +23,8 @@ OK: build (16s, 0 warnings). Full log: .claude/logs/gradle-last.log
 - `SeasonHooks` is in Serene Seasons' internal package `sereneseasons.season`: touch it only from the compat class.
 - Packperf is shared with a perf session: never launch there or touch its `instance\` while a Minecraft JVM runs.
 - Keep Stonecutter's active version `1.21.1` when committing.
+- Eyes & Hands: skill `.claude/skills/eyes-and-hands`; run dir `neoforge/versions/1.21.1/run-eyes`. From a session rooted
+  elsewhere export `.mcp.json`'s eyes env + `CLAUDE_PROJECT_DIR`, then `python eyesandhands/mcp/eyes_mcp.py call <tool>`.
 
 ## Open questions for Carson
-- Eyes & Hands: port its ModDevGradle wiring to Architectury Loom now, or test item 1 with a file-driven test mod first?
+(none)

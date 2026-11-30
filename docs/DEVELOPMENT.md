@@ -11,7 +11,7 @@ gradlew test                  # unit tests only
 gradlew runGameTestServer     # in-game tests
 gradlew runClient             # play
 gradlew runServer             # dedicated server (run/)
-gradlew runClientEyes         # the Eyes & Hands client (run-eyes/); started by the MCP tool game_launch, not by hand
+gradlew :neoforge:1.21.1:runClientEyes   # the Eyes & Hands client; started by the MCP tool game_launch, not by hand
 ```
 
 Add a line here for every run or task the build gains, with what it is for.
@@ -23,7 +23,7 @@ Python tools: `tools/.venv/Scripts/python.exe` (make it with `uv venv tools/.ven
 | Folder | Used by | Notes |
 |---|---|---|
 | `run/` | `runClient`, `runServer` | The user's own test world. Scripts do not touch it |
-| `run-eyes/` | `runClientEyes` | Eyes & Hands: superflat `eyes_test`, creative, noon. Unfocused, behind other windows |
+| `neoforge/versions/1.21.1/run-eyes/` | `runClientEyes` | Eyes & Hands: superflat `eyes_test`, creative, noon. Unfocused, behind other windows |
 | `build/qa/` | scripted runs | One log per run |
 
 - One Gradle or Minecraft run at a time. While a game runs, gb answers BUSY (exit 75).
@@ -34,7 +34,7 @@ Python tools: `tools/.venv/Scripts/python.exe` (make it with `uv venv tools/.ven
 
 MCP server `eyes` (`.mcp.json`), skill `eyes-and-hands`, source in `eyesandhands/`. The verify loop:
 
-1. `game_launch` (about 25 s). `game_launch {"clients": 2}` for two players on a dedicated server.
+1. `game_launch` (about 25 s). Multiplayer sessions are not wired in this build yet (D7).
 2. Set the scene: `command` for cheats, `place_block` for anything a player places (a multi-block needs it;
    `/setblock` makes one cell).
 3. Look: `screenshot` with `orbit` and `hide_hud`; `screen_inspect` for a screen as text; `screen_click` by label.

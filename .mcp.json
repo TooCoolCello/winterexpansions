@@ -1,11 +1,45 @@
 {
   "mcpServers": {
-    "minecraft-dev": { "command": "C:\\Users\\Carson\\AppData\\Roaming\\fnm\\node-versions\\v22.23.3\\installation\\node.exe",
-      "args": ["C:\\Users\\Carson\\AppData\\Roaming\\fnm\\node-versions\\v22.23.3\\installation\\node_modules\\@mcdxai\\minecraft-dev-mcp\\dist\\index.js"] },
-    "blockbench": { "command": "C:\\Users\\Carson\\AppData\\Local\\Python\\bin\\python.exe",
-      "args": ["C:\\Users\\Carson\\blockbench-mcp-ondemand\\bb_mcp_ondemand.py"] },
-    "aseprite": { "command": "C:\\Users\\Carson\\aseprite-mcp\\.venv\\Scripts\\python.exe", "args": ["-m", "aseprite_mcp"],
-      "env": { "ASEPRITE_PATH": "E:\\SteamLibrary\\steamapps\\common\\Aseprite\\Aseprite.exe", "ASEPRITE_WORKSPACE": "C:\\Users\\Carson\\ClaudeProjects\\Minecraft\\Mods\\winterexpansions" } },
-    "idea": { "type": "http", "url": "http://127.0.0.1:64342/stream" }
+    "minecraft-dev": {
+      "command": "C:\\Users\\Carson\\AppData\\Roaming\\fnm\\node-versions\\v22.23.3\\installation\\node.exe",
+      "args": [
+        "C:\\Users\\Carson\\AppData\\Roaming\\fnm\\node-versions\\v22.23.3\\installation\\node_modules\\@mcdxai\\minecraft-dev-mcp\\dist\\index.js"
+      ]
+    },
+    "blockbench": {
+      "command": "C:\\Users\\Carson\\AppData\\Local\\Python\\bin\\python.exe",
+      "args": [
+        "C:\\Users\\Carson\\blockbench-mcp-ondemand\\bb_mcp_ondemand.py"
+      ]
+    },
+    "aseprite": {
+      "command": "C:\\Users\\Carson\\aseprite-mcp\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "aseprite_mcp"
+      ],
+      "env": {
+        "ASEPRITE_PATH": "E:\\SteamLibrary\\steamapps\\common\\Aseprite\\Aseprite.exe",
+        "ASEPRITE_WORKSPACE": "C:\\Users\\Carson\\ClaudeProjects\\Minecraft\\Mods\\winterexpansions"
+      }
+    },
+    "idea": {
+      "type": "http",
+      "url": "http://127.0.0.1:64342/stream"
+    },
+    "eyes": {
+      "command": "python",
+      "args": [
+        "eyesandhands/mcp/eyes_mcp.py"
+      ],
+      "env": {
+        "EYES_GAME_DIR": "neoforge/versions/1.21.1/run-eyes",
+        "EYES_LAUNCH": ".\\gradlew.bat :neoforge:1.21.1:runClientEyes --console=plain",
+        "EYES_BUILD": "bash .claude/bin/gb build",
+        "EYES_BUSY": "winterexpansions\\.gradle\\loom-cache",
+        "EYES_SYNC": "neoforge/src/main/resources>neoforge/versions/1.21.1/build/resources/main",
+        "EYES_SYNC_SKIP": "*.bbmodel"
+      }
+    }
   }
 }

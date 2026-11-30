@@ -1,4 +1,5 @@
 import java.net.ServerSocket
+import java.util.zip.ZipFile
 
 plugins {
     id("dev.architectury.loom")
@@ -84,6 +85,49 @@ loom {
         }
     }
 }
+
+// ---- Eyes & Hands (dev bridge, eyesandhands/ at the root; NeoForge only) ----------------------------------------------
+// Its own source set, compiled against this project's classpath. Loaded by runClientEyes alone: a run's own `mods` list
+// replaces Loom's global one, so runClient and runGameTestServer never see it. Never in the jar (verifyNoEyes).
+// runClientEyes is started and stopped by eyesandhands/mcp/eyes_mcp.py (game_launch), not by hand.
+// -PeyesWorld=<save>: another world than eyes_test; -PeyesForeground: a normal focused window.
+val eyes: SourceSet = sourceSets.create("eyes") {
+    java.srcDir(rootProject.file("eyesandhands/src/main/java"))
+    resources.srcDir(rootProject.file("eyesandhands/src/main/resources"))
+    compileClasspath += sourceSets.main.get().compileClasspath
+    runtimeClasspath += sourceSets.main.get().output + sourceSets.main.get().runtimeClasspath
+}
+loom {
+    runs {
+        create("clientEyes") {
+            client()
+            runDir("run-eyes")
+            source(eyes)
+            programArgs("--username", "Eyes", "--width", "1920", "--height", "1080")
+            property("eyesandhands.enabled", "true")
+            property("eyesandhands.world", findProperty("eyesWorld")?.toString() ?: "eyes_test")
+            if (!hasProperty("eyesForeground")) property("eyesandhands.background", "true")
+            mods.create("main") { sourceSet(sourceSets.main.get()) }
+            mods.create("eyesandhands") { sourceSet(eyes) }
+        }
+    }
+}
+
+// The release jar holds nothing of the dev bridge: no class of it, no mention in the mod's metadata.
+val verifyNoEyes = tasks.register("verifyNoEyes") {
+    val jarFile = tasks.named<AbstractArchiveTask>("remapJar").flatMap { it.archiveFile }
+    inputs.file(jarFile)
+    doLast {
+        ZipFile(jarFile.get().asFile).use { zip ->
+            val bad = zip.entries().asSequence().map { it.name }.filter { "eyesandhands" in it.lowercase() }.toMutableList()
+            zip.getEntry("META-INF/neoforge.mods.toml")?.let { e ->
+                if ("eyesandhands" in zip.getInputStream(e).readBytes().decodeToString()) bad += "META-INF/neoforge.mods.toml names eyesandhands"
+            }
+            if (bad.isNotEmpty()) throw GradleException("The release jar must not hold the dev bridge: $bad")
+        }
+    }
+}
+tasks.named("check") { dependsOn(verifyNoEyes) }
 
 // Loom only sets a run task's workingDir when it executes, so read the run dir from its run config.
 fun runDirOf(task: Task) = file(loom.runs.getByName(task.name.removePrefix("run").replaceFirstChar { it.lowercase() }).runDir)

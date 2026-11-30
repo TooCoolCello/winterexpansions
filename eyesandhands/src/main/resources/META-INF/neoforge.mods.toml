@@ -1,0 +1,19 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "eyesandhands"
+version = "0.1.0"
+displayName = "Eyes & Hands (dev bridge)"
+description = '''A development tool: lets a program on this computer see and drive the running game over 127.0.0.1. Never ship it.'''
+
+[[mixins]]
+config = "eyesandhands.mixins.json"
+
+[[dependencies.eyesandhands]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1,)"
+ordering = "NONE"
+side = "BOTH"
