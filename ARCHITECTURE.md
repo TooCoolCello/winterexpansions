@@ -25,6 +25,7 @@ The server decides all snow and ice. Clients only get what LoD adapters need to 
 ## 2. Snow
 
 - `core/SnowMath.layers` (D8): a column's layers for a year, from the per-sub-season snow and melt totals, in order. Pure.
+  Its draws come from `blanketUnit`, a smooth field on an 8 block lattice, so neighbours step one layer at a time (D27).
 - `snow/WeatherLog` (D9): per dimension, adds each tick's snow (while raining) and melt to the current sub-season's totals.
 - `snow/SnowUpdater` (D10): `onChunkLoad` catches a chunk up before it is sent; `tick` (end of each level tick) logs the
   weather, then updates due chunks of the rotation under the time budget and sends section updates to watching players.

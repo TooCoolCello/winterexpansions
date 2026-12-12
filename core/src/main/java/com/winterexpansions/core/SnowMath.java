@@ -68,6 +68,9 @@ public final class SnowMath {
      * fallen minus melted): each sub-season first adds its own snow draw (capped at {@code cap}), then removes its own
      * melt draw (never below 0). Melt only takes snow that already fell. A column is either cold (snow) or warm (melt)
      * in one sub-season, and only the current sub-season's totals grow, so the count moves one way as the log grows.
+     * Each sub-season's draws come from a smooth field (D27): neighbouring columns draw nearly the same, so the blanket
+     * steps by one layer at a time instead of speckling. Draws stay independent between sub-seasons, so a winter's
+     * total is still one Poisson draw of its summed rate (one shared draw would leave the same spots bare all winter).
      *
      * @param snow expected layers fallen per sub-season (snowing ticks / 4096 x every multiplier); 0 where warm
      * @param melt expected melt hits per sub-season; 0 where cold
@@ -75,10 +78,42 @@ public final class SnowMath {
     public static int layers(long salt, int x, int z, int year, double[] snow, double[] melt, int cap) {
         int n = 0;
         for (int i = 0; i < snow.length; i++) {
-            if (snow[i] > 0) n = Math.min(cap, n + inversePoisson(unit(columnHash(salt, x, z, year, 16 + 2 * i)), snow[i], cap));
-            if (melt[i] > 0) n = Math.max(0, n - inversePoisson(unit(columnHash(salt, x, z, year, 17 + 2 * i)), melt[i], cap));
+            if (snow[i] > 0) n = Math.min(cap, n + inversePoisson(blanketUnit(salt, x, z, year, 16 + 2 * i, BLANKET), snow[i], cap));
+            if (melt[i] > 0) n = Math.max(0, n - inversePoisson(blanketUnit(salt, x, z, year, 17 + 2 * i, BLANKET), melt[i], cap));
         }
         return n;
+    }
+
+    /** Lattice spacing in blocks of the snow and melt draws (D27). */
+    public static final double BLANKET = 8; // ponytail: fixed; measured: >1-layer steps 0.3% at cap 4, 1.6% at cap 8
+
+    /**
+     * Uniform in [0, 1) for a column, smooth from column to column (D27): a Gaussian field over a lattice {@code spacing}
+     * blocks apart, bilinear with smoothstep weights and rescaled so every column is standard normal again, through the
+     * normal CDF. Each column alone still draws uniformly, so the mean snow stays vanilla's.
+     */
+    static double blanketUnit(long salt, int x, int z, int year, int stream, double spacing) {
+        double fx = x / spacing, fz = z / spacing;
+        int x0 = (int) Math.floor(fx), z0 = (int) Math.floor(fz);
+        double tx = smooth(fx - x0), tz = smooth(fz - z0);
+        double wa = (1 - tx) * (1 - tz), wb = tx * (1 - tz), wc = (1 - tx) * tz, wd = tx * tz;
+        double g = wa * gauss(columnHash(salt, x0, z0, year, stream)) + wb * gauss(columnHash(salt, x0 + 1, z0, year, stream))
+            + wc * gauss(columnHash(salt, x0, z0 + 1, year, stream)) + wd * gauss(columnHash(salt, x0 + 1, z0 + 1, year, stream));
+        return normalCdf(g / Math.sqrt(wa * wa + wb * wb + wc * wc + wd * wd));
+    }
+
+    /** About standard normal from one hash: its four 16-bit quarters summed (Irwin-Hall), rescaled. */
+    private static double gauss(long h) {
+        double s = 0;
+        for (int i = 0; i < 4; i++, h >>>= 16) s += (h & 0xFFFF) + 0.5;
+        return (s / 65536 - 2) * SQRT3;
+    }
+
+    private static final double SQRT3 = Math.sqrt(3);
+
+    /** Standard normal CDF within 2e-4 (a logistic with a cubic term), below 1. */
+    private static double normalCdf(double z) {
+        return Math.min(1 / (1 + Math.exp(-(1.5976 * z + 0.070566 * z * z * z))), Math.nextDown(1.0));
     }
 
     /**

@@ -35,7 +35,7 @@ Each entry: the symptom in bold, the D number, what is known (numbers, when it h
   starts from 0, so leftover snow (after a summer that did not melt it, or after an odd season jump) stays until dug. Seen
   only after `/season set` jumps; a normal year melts to 0 by summer.
 - (·) **Rare single layers in spring** (D8): after early and mid spring about 1 open column in 1000 still holds one layer
-  (4/7651 and 8/7658 in the test world; the maths expects about 5). Late spring and summer melt them.
+  (4/7651 and 8/7658 in the test world; the maths expects about 5). Late spring and summer melt them. Since D27 they lie in small patches, not single columns.
 - (·) **Our snow costs more server time than what it replaces** (D12): in the perf run, 132-167 microseconds per tick
   over 441 chunks against 60-106 for vanilla snow plus Serene Seasons' melt, with bursts up to the 500 microsecond budget.
   After D13 (one temperature lookup per column) it is about 1.9x vanilla snow in winter and about even with vanilla snow

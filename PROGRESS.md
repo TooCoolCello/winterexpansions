@@ -119,3 +119,7 @@ Read by grep or from the bottom, never whole.
   our depth goes into SRM's snowy plants, fences, slabs, stairs (live via the level; loading chunks queue the spots for
   the next tick). LoD columns show vanilla snow there. GameTest `srmCoversPlantsAndFences` (6 per loader); new
   `runGameTestServerSrm` (NeoForge, SRM 12.2.8 + Kiwi 15.8.9, countInjections on: a wrong target was tried and fails the run).
+- 2026-12-12 Smooth blanket (D27): `SnowMath.blanketUnit` (8 block lattice, Gaussian, normal CDF) feeds each
+  sub-season's draw; >1-layer neighbour steps 0.3% (cap 4) / 1.6% (cap 8), was 31-58%. Tests
+  `blanketStepsOneLayerAtATime`, `aWholeWinterLeavesLittleBareGround` (caught a shared-draw version leaving e^-1 bare).
+  Cost 380 vs 185 ns/column (same-run A/B).

@@ -102,6 +102,36 @@ class PoissonSnowCheck {
     }
 
     @Test
+    void blanketStepsOneLayerAtATime() {
+        // D27: neighbours on open ground rarely differ by more than one layer; each column alone still draws uniformly.
+        for (int cap : new int[] {4, 8}) {
+            int n = 256, big = 0;
+            int[][] g = new int[n][n];
+            for (int x = 0; x < n; x++) for (int z = 0; z < n; z++) g[x][z] = layers(x, z, 1, 4, 0, cap);
+            for (int x = 0; x < n - 1; x++) for (int z = 0; z < n - 1; z++) {
+                if (Math.abs(g[x][z] - g[x + 1][z]) > 1) big++;
+                if (Math.abs(g[x][z] - g[x][z + 1]) > 1) big++;
+            }
+            double share = big / (2.0 * (n - 1) * (n - 1));
+            assertTrue(share < (cap == 4 ? 0.006 : 0.025), "cap " + cap + ": " + share + " of neighbour pairs jump more than a layer");
+        }
+        int[] tenths = new int[10];
+        for (int x = 0; x < 600; x++) for (int z = 0; z < 600; z++) tenths[(int) (SnowMath.blanketUnit(SALT, x, z, 2, 16, SnowMath.BLANKET) * 10)]++;
+        for (int t : tenths) assertEquals(0.1, t / 360_000.0, 0.01);
+    }
+
+    @Test
+    void aWholeWinterLeavesLittleBareGround() {
+        // Three winter sub-seasons at one expected layer each: bare like one draw of 3 (e^-3), not the same spots bare
+        // every month (e^-1). Columns 17 apart, past the blanket's lattice, so the samples are about independent.
+        double[] s = new double[12], m = new double[12];
+        s[3] = s[4] = s[5] = 1;
+        int n = 40_000, bare = 0;
+        for (int i = 0; i < n; i++) if (SnowMath.layers(SALT, (i % 200) * 17, (i / 200) * 17, 1, s, m, 1000) == 0) bare++;
+        assertEquals(Math.exp(-3), (double) bare / n, 0.006);
+    }
+
+    @Test
     void driftNoiseIsSmoothAndInRange() {
         for (int x = 0; x < 200; x++) {
             double a = SnowMath.driftNoise(SALT, x, 5, 20), b = SnowMath.driftNoise(SALT, x + 1, 5, 20);

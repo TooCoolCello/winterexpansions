@@ -353,3 +353,19 @@ their registry namespace and the `layers` property, the contained state through 
 `compat/SnowRealMagicCompat`'s nested class, loaded only with SRM present.
 Checked by `srmCoversPlantsAndFences`, run with SRM by `runGameTestServerSrm` (NeoForge), whose
 `mixin.debug.countInjections` fails the run when an SRM injection point matches nothing (tried: a wrong target fails it).
+
+### D27 — Smooth blanket: neighbouring columns draw from one smooth field (the user, 2026-12-12: "Smooth blanket"; D3, D5, D8)
+Before, each column drew its own uniform number per sub-season (D8), so next-door columns could sit 0 and 4 layers
+apart: speckled snow. Now `SnowMath.blanketUnit` gives each sub-season's snow and melt draw from a smooth field: a
+Gaussian value on a lattice 8 blocks apart, smoothstep-bilinear between them, rescaled to unit variance and put through
+the normal CDF. So each column alone still draws uniformly (vanilla's mean, D3) while neighbours draw nearly the same.
+The streams stay D8's (16+2i snow, 17+2i melt), one independent field per sub-season. One shared draw for the whole year
+was tried first and was wrong: the same spots stayed bare all winter (bare share e^-max rate instead of e^-total, 37%
+instead of 5% for three months at one layer each); the core tests then had only one sub-season and missed it.
+Measured on 256x256 columns at an expected 4 layers: neighbours more than one layer apart 0.3% at cap 4 and 1.6% at cap 8
+(1-4% with a 6 block lattice, 31-58% before). Bare ground now lies in smooth patches instead of single columns.
+The spacing is a constant, not config. Determinism and the one-way count (D8) hold: the draws are fixed per column and
+year. Far LoDs get it with no change, since they run the same `SnowMath.layers`.
+Cost: about 380 instead of 185 ns per column for a year with nine active sub-seasons (same-run A/B), so about 50 us more
+per chunk on a chunk-load catch-up.
+Checks: `blanketStepsOneLayerAtATime`, `aWholeWinterLeavesLittleBareGround`, and the D8 checks unchanged.
