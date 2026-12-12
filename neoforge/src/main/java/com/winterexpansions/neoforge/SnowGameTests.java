@@ -6,6 +6,7 @@ import com.winterexpansions.core.IceMath;
 import com.winterexpansions.core.SnowConfig;
 import com.winterexpansions.ice.LakeIce;
 import com.winterexpansions.ice.LakeIceBlock;
+import com.winterexpansions.snow.LodColumn;
 import com.winterexpansions.snow.SnowMark;
 import com.winterexpansions.snow.SnowSync;
 import com.winterexpansions.snow.SnowUpdater;
@@ -13,6 +14,7 @@ import com.winterexpansions.snow.WeatherLog;
 import io.netty.buffer.Unpooled;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -47,8 +49,7 @@ public final class SnowGameTests {
         helper.setBlock(open, Blocks.GRASS_BLOCK);
         helper.setBlock(tree, Blocks.STONE);
         helper.setBlock(leaves, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true));
-        LevelChunk chunk = level.getChunkAt(helper.absolutePos(open));
-        helper.assertTrue(chunk == level.getChunkAt(helper.absolutePos(tree)), "test columns must share a chunk");
+        Set<LevelChunk> chunks = Set.copyOf(List.of(level.getChunkAt(helper.absolutePos(open)), level.getChunkAt(helper.absolutePos(tree))));
 
         WeatherLog log = WeatherLog.of(level);
         SnowMark.Totals saved = log.now().copy();
@@ -56,8 +57,8 @@ public final class SnowGameTests {
             // a whole mid-winter of heavy snow, as a chunk unloaded all winter would find it on load
             clear(log.now());
             log.now().snow()[MID_WINTER] = 200; // lambda >= 35 even under trees at the lowest drift: always the cap
-            WinterExpansions.marks().set(chunk, new SnowMark(log.year(), SnowMark.EMPTY));
-            SnowUpdater.update(level, chunk, true);
+            for (LevelChunk c : chunks) WinterExpansions.marks().set(c, new SnowMark(log.year(), SnowMark.EMPTY));
+            for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);
             assertLayers(helper, open.above(), cfg.maxLayers, "open ground after winter");
             helper.assertBlockProperty(open, BlockStateProperties.SNOWY, true);
             assertLayers(helper, tree.above(), cfg.maxLayers, "ground under leaves after winter");
@@ -66,17 +67,17 @@ public final class SnowGameTests {
             // a player digs a spot; more snow on full piles adds nothing there
             helper.setBlock(open.above(), Blocks.AIR);
             log.now().snow()[MID_WINTER] = 201;
-            SnowUpdater.update(level, chunk, true);
+            for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);
             helper.assertBlockPresent(Blocks.AIR, open.above());
 
             // a heavy mid-spring melt takes every layer
             log.now().melt()[MID_SPRING] = 200;
-            SnowUpdater.update(level, chunk, true);
+            for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);
             helper.assertBlockPresent(Blocks.AIR, tree.above());
             helper.assertBlockPresent(Blocks.AIR, leaves.above());
             helper.assertBlockPresent(Blocks.AIR, open.above());
         } finally {
-            restore(log, saved, Set.of(chunk));
+            restore(log, saved, chunks);
         }
         helper.succeed();
     }
@@ -170,7 +171,8 @@ public final class SnowGameTests {
                     helper.setBlock(new BlockPos(x, y, z), b);
                 }
         Set<LevelChunk> chunks = new HashSet<>();
-        for (int x = 0; x <= 11; x++) chunks.add(level.getChunkAt(helper.absolutePos(new BlockPos(x, floor, 1))));
+        for (int x = 0; x <= 11; x++)
+            for (int z = 0; z <= 2; z++) chunks.add(level.getChunkAt(helper.absolutePos(new BlockPos(x, floor, z)))); // may cross a chunk edge
 
         WeatherLog log = WeatherLog.of(level);
         SnowMark.Totals saved = log.now().copy();
@@ -203,10 +205,38 @@ public final class SnowGameTests {
                     if (under) assertSnow(helper, new BlockPos(x, leaves + 1, z), sync.canopy(ground.getX(), ground.getZ(), temps), "leaves");
                 }
             helper.assertTrue(seen.size() >= 3, "layer counts too uniform to prove anything: " + seen);
+            for (int x = 0; x <= 11; x++)
+                for (int z = 0; z <= 2; z++) lodColumnMatches(helper, sync, x, z, floor, leaves);
         } finally {
             restore(log, saved, chunks);
         }
         helper.succeed();
+    }
+
+    /**
+     * D19: the column read back as a far LoD sees it comes out of LodColumn as the server has it, both as it is and with
+     * stale snow and ice from an older look (8 layers on the ground and the leaves, medium ice, snowy grass) put in.
+     */
+    private static void lodColumnMatches(GameTestHelper helper, SnowSync sync, int x, int z, int floor, int leaves) {
+        ServerLevel level = helper.getLevel();
+        BlockPos base = helper.absolutePos(new BlockPos(x, 0, z));
+        BlockState[] server = new BlockState[10];
+        for (int y = 0; y < server.length; y++) server[y] = level.getBlockState(base.above(y));
+        BlockState[] stale = server.clone();
+        BlockState eight = Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 8);
+        if (stale[floor + 1].isAir() || stale[floor + 1].is(Blocks.SNOW)) stale[floor + 1] = eight;
+        if (stale[floor].getFluidState().isSource()) stale[floor] = LakeIceBlock.medium.defaultBlockState();
+        if (stale[floor].hasProperty(BlockStateProperties.SNOWY)) stale[floor] = stale[floor].setValue(BlockStateProperties.SNOWY, true);
+        if (stale[leaves].is(Blocks.OAK_LEAVES)) stale[leaves + 1] = eight;
+        double[] temps = new double[12];
+        for (BlockState[] col : new BlockState[][] {server.clone(), stale}) {
+            LodColumn.update(sync, base.getX(), base.getZ(), col, base.getY(),
+                y -> level.getNoiseBiome(base.getX() >> 2, y >> 2, base.getZ() >> 2), temps);
+            for (int y = 0; y < col.length; y++)
+                if (col[y] != server[y])
+                    helper.fail("LoD column gives " + col[y] + ", server has " + server[y] + (col == stale ? " (from stale)" : ""),
+                        new BlockPos(x, y, z));
+        }
     }
 
     private static void assertSnow(GameTestHelper helper, BlockPos pos, int layers, String where) {

@@ -1,6 +1,7 @@
 package com.winterexpansions.neoforge;
 
 import com.winterexpansions.WinterExpansions;
+import com.winterexpansions.compat.VoxyCompat;
 import com.winterexpansions.core.IceMath;
 import com.winterexpansions.ice.LakeIceBlock;
 import com.winterexpansions.snow.ChunkMarks;
@@ -12,7 +13,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -65,5 +68,7 @@ public final class WinterExpansionsNeoForge {
         NeoForge.EVENT_BUS.addListener((LevelEvent.Unload e) -> {
             if (e.getLevel() instanceof ServerLevel level) SnowUpdater.onLevelUnload(level);
         });
+        if (FMLEnvironment.dist.isClient()) // D19: far snow in Voxy, when it is here
+            NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> VoxyCompat.clientTick());
     }
 }

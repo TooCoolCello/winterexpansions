@@ -108,7 +108,8 @@ public final class LakeIce {
         return true;
     }
 
-    private static BlockState block(int stage) {
+    /** The block of a lake ice stage; water for none. */
+    public static BlockState block(int stage) {
         return switch (stage) {
             case IceMath.THIN -> LakeIceBlock.thin.defaultBlockState();
             case IceMath.MEDIUM -> LakeIceBlock.medium.defaultBlockState();

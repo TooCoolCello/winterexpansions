@@ -41,3 +41,8 @@ Each entry: the symptom in bold, the D number, what is known (numbers, when it h
 - (·) **Under-tree thinning and reload stability have no automatic test** (D10): `SnowGameTests` covers snow landing,
   the canopy layer, dug spots staying dug and spring melt on one chunk; thinner snow under trees and identical columns
   after a reload were checked with a region-file dump and Eyes & Hands screenshots only.
+- (·) **Voxy far snow is late and coarse** (D18, D19): it catches up every 5 minutes, not live. Far levels show where snow
+  lies, not its depth; far levels Voxy built before our snow mark stay until something there changes. Worldgen snow can
+  differ by a layer from the server's. Natural vanilla ice on shallow water follows the lake-ice rules far away (it may
+  show as water in a thaw). The sync carries no dimension: the pass uses the last one the client got (harmless while only
+  the overworld has seasons). Fabric is not wired yet.

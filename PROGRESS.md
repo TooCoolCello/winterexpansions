@@ -88,3 +88,8 @@ Read by grep or from the bottom, never whole.
 - D17: the LoD test client (`lodClientMods`, `tools/lodclient.py`, bridge flag `eyesandhands.production`). Voxy, Roxy and
   this mod load in it; Eyes & Hands drives it unfocused. Found: Voxy's coarse levels drop snow layers 1 to 7 (grass wins the
   mip); waits on the user's A/B before D5 changes.
+- D18, D19: Voxy far snow. `snow/LodColumn` (server rules for one far column) with a GameTest over real and stale
+  columns (mutation-checked: without the snow strip it fails); `compat/VoxyCompat` marks snow opaque in Voxy and rewrites
+  its stored far sections every 5 min. LoD rig: one pass changed 428,800 columns in 13.8 s, far land went grass to white
+  (`neoforge/versions/1.21.1/run-lod/eyes/shots/voxy_far_snow.png`). Fixed two GameTest flakes from random placement across a
+  chunk edge: `clientsyncpredictsnewchunks` updated only the chunks along z=1, `snowlandsstaysdugandmelts` required one chunk.

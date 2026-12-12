@@ -188,3 +188,31 @@ with the highest light-block value (ties to the top). Snow layers 1 to 7 block n
 snow shares a coarse voxel with the ground under it, the ground wins: from about 1 km a flat field of 1 to 7 layers shows
 grass where the snow sits at an odd height, and farther out at every height. 8 layers and snow blocks stay. Voxy gives leaves
 15 for the same reason. Brought to the user before changing D5 (screenshots: run-lod, `voxy_mip_evidence.png`).
+
+### D18 — Voxy keeps thin snow in its far levels (the user, 2026-12-11: B; amends D5)
+Answer to D17's finding. On each Voxy world it meets, the client marks snow layers 1 to 7 as blocking all light (15) in
+Voxy's own block table (`Mapper.StateEntry.opacity`, set by reflection; Voxy does the same for leaves), after registering
+all 8 snow states so none is added later unmarked. Voxy reads that value only to build its coarser levels, so a far voxel
+holding any snow shows snow (ties go to the top, so snow on grass or leaves wins), at every distance. D5 changes for far
+levels: they show where snow lies, white, not its exact depth (a level-4 voxel is 16 blocks wide anyway); level 0 stays
+exact. It also fixes Voxy's own ingest of loaded chunks. Coarse levels built before the mark stay until their area changes.
+
+### D19 — LoD snow, part 2: the Voxy adapter (D5, D16, D18)
+`snow/LodColumn` turns one far column (block states, bottom up) into what the server would give that chunk if it loaded
+now: it strips the snow above the ground, this mod's ice stages and vanilla ice on water shallow enough to be lake ice,
+then puts them back from the sync with the server's own rules (heightmap predicates, `SnowUpdater.canHoldSnow`, snowy
+grass). Block states in and out, so every LoD mod gets a thin adapter. The GameTest `clientsyncpredictsnewchunks` runs it
+on the server's columns and on stale copies (8 layers, medium ice, snowy grass) and wants the server's states back.
+
+`compat/VoxyCompat` (client, reflection only: Voxy is all rights reserved and is never on the compile path) marks snow
+(D18) on each Voxy world it meets, then every 5 minutes walks Voxy's stored level-0 sections on a low-priority worker,
+nearest first, out to Voxy's render distance, skipping the chunks the client has loaded (Voxy ingests those itself). A
+32x32 column stack is read top down until every column's ground and the water under it are in; changed 16-block
+sections go back through Voxy's own write path (mip, then `WorldUpdater.insertUpdate`), the one its importers use, so its
+coarser levels and meshes follow. New voxels keep the old voxel's light and take the ground's biome. Where Voxy stored
+nothing it reads air with sky light 15; so do we.
+
+Cost, measured in the LoD rig (D17, power plan normal): 13.7 s of one low-priority thread per pass at Voxy's default
+distance (65,853 stacks visited, 419 of them stored: 428,800 columns, 1,675 sections written). Most of it is asking for
+stacks Voxy never stored. The pace is fixed (`PASS_MILLIS`); tie it to sync changes or remember empty stacks if it shows.
+Wired on NeoForge only; Fabric waits with the rest of the Fabric LoD wiring.

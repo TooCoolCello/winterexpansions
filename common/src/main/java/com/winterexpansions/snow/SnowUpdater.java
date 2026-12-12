@@ -25,6 +25,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
@@ -304,10 +305,14 @@ public final class SnowUpdater {
     /** SnowLayerBlock.canSurvive with SnowOnIceMixin, reading the chunk only (the column below is always in the same chunk). */
     static boolean canHoldSnow(LevelChunk chunk, BlockPos pos) {
         BlockPos below = pos.below();
-        BlockState ground = chunk.getBlockState(below);
+        return canHoldSnow(chunk.getBlockState(below), chunk, below);
+    }
+
+    /** Whether snow can lie on {@code ground}, the block at {@code pos}. */
+    public static boolean canHoldSnow(BlockState ground, BlockGetter level, BlockPos pos) {
         if (ground.is(BlockTags.SNOW_LAYER_CANNOT_SURVIVE_ON) && !ground.is(Blocks.ICE)) return false;
         if (ground.is(BlockTags.SNOW_LAYER_CAN_SURVIVE_ON)) return true;
-        return Block.isFaceFull(ground.getCollisionShape(chunk, below), Direction.UP)
+        return Block.isFaceFull(ground.getCollisionShape(level, pos), Direction.UP)
             || ground.is(Blocks.SNOW) && ground.getValue(SnowLayerBlock.LAYERS) == 8;
     }
 }
