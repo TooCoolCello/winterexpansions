@@ -38,6 +38,9 @@ public final class SnowConfig {
     @Doc("Most snow layers on open ground in valleys, up to y 72 (1 to maxLayers).")
     public int valleyLayers = 2;
 
+    @Doc("Packed paths: the chance per tick that a walking player or mob presses the snow under it down 1 layer, to 1 (0 = off). 0.2 = about 1 layer each time one walks over a block.")
+    public double packChance = 0.2;
+
     @Doc("Most snow layers on top of leaves (0-8).")
     public int canopyMaxLayers = 1;
 
@@ -83,6 +86,7 @@ public final class SnowConfig {
         meltScale = Math.max(0, meltScale);
         underTreeFactor = Math.clamp(underTreeFactor, 0, 1);
         driftStrength = Math.clamp(driftStrength, 0, 1);
+        packChance = Math.clamp(packChance, 0, 1);
         driftWavelength = Math.max(1, driftWavelength);
         tickBudgetMicros = Math.max(0, tickBudgetMicros);
         chunkIntervalTicks = Math.max(1, chunkIntervalTicks);

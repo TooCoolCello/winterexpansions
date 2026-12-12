@@ -27,6 +27,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -293,6 +295,20 @@ public final class SnowUpdater {
             melt[i] = cold ? 0 : totals.melt()[i] * SnowMath.meltShare(temps[i] - SNOW_TEMPERATURE);
         }
         return SnowMath.layers(salt, x, z, year, snow, melt, cap);
+    }
+
+    /**
+     * Packed paths (D29): a walking player or mob presses the snow under it down 1 layer now and then, to 1. Fresh snow
+     * builds on top again through the usual update, which adds only new snowfall. Entity.move calls this with stepOn's block
+     * under the feet: the snow itself from 3 layers up, the ground under 2 layers.
+     */
+    public static void trample(Level level, BlockPos pos, BlockState state, Entity entity) {
+        if (level.isClientSide || !(entity instanceof LivingEntity) || entity.getX() == entity.xo && entity.getZ() == entity.zo) return;
+        if (!state.is(Blocks.SNOW)) state = level.getBlockState(pos = pos.above());
+        if (!state.is(Blocks.SNOW)) return;
+        int layers = state.getValue(SnowLayerBlock.LAYERS);
+        if (layers > 1 && level.random.nextDouble() < WinterExpansions.config().packChance)
+            level.setBlock(pos, state.setValue(SnowLayerBlock.LAYERS, layers - 1), Block.UPDATE_ALL);
     }
 
     /** Most layers open ground holds at height {@code y}: the snow line (D28), the same every year. */

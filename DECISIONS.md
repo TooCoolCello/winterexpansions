@@ -388,3 +388,21 @@ Same maths on LoDs (D5): `SnowSync.groundCap` takes the column's height, `SnowUp
 applies both. A saved config keeps its own `maxLayers`: a world made before this with 4 gets 2 to 4.
 `clientSyncPredictsNewChunks` now asks for two distinct counts, not three: its 12 x 3 patch sits under one smooth patch
 at 2 layers. Checks: `snowLineRisesFromValleyToPeak`, `meltIsSlowNearTheSnowLine`; the GameTests expect each spot's own cap.
+
+### D29 — Packed paths: footsteps press snow down to 1 layer (the user, 2026-12-12: "Packed paths"; D3, D5, D16, D26)
+Where players and mobs walk, snow packs down. Each tick a living entity on the ground has moved, the snow under its
+feet loses 1 layer with chance `packChance` (config, default 0.2, 0 turns it off), down to 1 layer, never to bare
+ground. Walking pace is about 4.6 ticks a block, so one walk over a block presses about 1 layer: 2 layers of low ground
+pack in one pass, 8 on a peak in about 7. Standing still, items and other non-living entities press nothing.
+Fresh snow builds on top again by itself: the update (D3) adds only snowfall since the chunk's mark, so a packed spot
+grows from 1 as a dug spot grows from 0. No new state is stored.
+The hook wraps Entity.move's one Block.stepOn call, not Block.stepOn: Snow Real Magic overrides stepOn on snow layers
+without calling super (found by the SRM GameTest run). Vanilla gives stepOn the block 0.2 below the feet: the snow itself
+from 3 layers up, the ground under 2 layers, so `SnowUpdater.trample` also looks one block up.
+Far LoDs (D5): packed paths do not show there. The LoD column is worked out from the weather alone, like a chunk loading
+for the first time (D16), and so already leaves out dug spots; showing paths would need the packed columns sent to every
+client. Paths lie where players are, mostly inside the normal view distance. Brought to the user as a follow-up choice.
+`clientSyncPredictsNewChunks` failed at some test positions since D27: its 12 x 3 patch lies under one smooth draw, so
+spring melt could clear every column. It now uses deep snow and no spring melt (mid-winter melt still crosses the codec)
+and asks only that some column holds snow. Check: GameTest `footstepsPackSnow` (a mob shuffling on 6 layers presses its
+column to 1; the columns beside it keep 6), green with and without SRM.

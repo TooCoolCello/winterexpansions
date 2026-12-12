@@ -12,6 +12,7 @@ File: `config/winterexpansions.json` (comments allowed). Read when the server st
 | `meltScale` | `1.0` | Melt speed against Serene Seasons' melt_percent x melt_rolls of the sub-season. |
 | `maxLayers` | `8` | Most snow layers on open ground on peaks, from y 168 up (1-8). Between y 72 and 168 it rises evenly from valleyLayers. |
 | `valleyLayers` | `2` | Most snow layers on open ground in valleys, up to y 72 (1 to maxLayers). |
+| `packChance` | `0.2` | Packed paths: the chance per tick that a walking player or mob presses the snow under it down 1 layer, to 1 (0 = off). 0.2 = about 1 layer each time one walks over a block. |
 | `canopyMaxLayers` | `1` | Most snow layers on top of leaves (0-8). |
 | `underTreeFactor` | `0.35` | Snowfall on the ground under leaves, as a share of open ground. |
 | `driftStrength` | `0.5` | How much drifts change snowfall: each column gets 1 +- this (0 = flat). |

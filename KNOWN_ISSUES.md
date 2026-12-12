@@ -11,6 +11,8 @@ Each entry: the symptom in bold, the D number, what is known (numbers, when it h
 - (·) **Far LoD snow can differ from the real chunk** (D16): the client computes this year's snow only (no snow carried over
   from an older year, D9), and uses its own Serene Seasons config for temperatures (not synced; a server with changed season
   temperatures gives other numbers).
+- (·) **Far LoDs show no packed paths or dug spots** (D29): they show the snow the weather gives, as a chunk loading
+  for the first time would. Paths show once the chunk is within view distance.
 
 ## Lake ice (DECISIONS D4, D14)
 

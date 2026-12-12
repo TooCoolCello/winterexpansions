@@ -13,6 +13,8 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.263 or newer, or Fabric
 ### Added
 - Snow builds up over the whole winter, with drifts, and melts back in spring.
   Chunks you were away from show the snow they missed as soon as they load. Needs Serene Seasons. (D3, D8, D9, D10)
+- Packed paths: where players and mobs walk, the snow presses down, a layer at a time, to a thin packed layer. Fresh
+  snow covers the path again. Turn it off with `packChance = 0`. Far LoDs show unpacked snow. (D29)
 - A snow line: low ground holds a thin cover (2 layers by default), rising evenly with height to a full block
   on peaks (8 layers, from y 168). In spring the snow goes first where it is warmest and lingers where it is only just
   above freezing, so the line climbs the hills over the spring. Far LoDs show the same. (D28)

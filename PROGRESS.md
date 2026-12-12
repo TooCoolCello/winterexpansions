@@ -126,3 +126,6 @@ Read by grep or from the bottom, never whole.
 - 2026-12-12 Snow line (D28): depth cap by height (valleyLayers 2 to y 72, maxLayers 8 from y 168, dithered by
   the D27 field), melt share by warmth (0.1-1). `maxLayers` default 4 to 8, new `valleyLayers`. Tests
   `snowLineRisesFromValleyToPeak`, `meltIsSlowNearTheSnowLine`; GameTests use each spot's cap; sync variety check 3 to 2.
+- 2026-12-12 Packed paths (D29): `SnowTrampleMixin` wraps Entity.move's stepOn call (SRM overrides stepOn on snow),
+  `SnowUpdater.trample` presses 1 layer at `packChance` 0.2 per moving tick, to 1. GameTest `footstepsPackSnow`.
+  `clientSyncPredictsNewChunks` made position-proof (deep snow, no spring melt; flaky since D27).

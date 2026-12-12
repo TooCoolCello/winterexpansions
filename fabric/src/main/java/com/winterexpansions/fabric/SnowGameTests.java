@@ -16,6 +16,11 @@ public final class SnowGameTests {
         SnowChecks.lakeIceFreezesShallowFirstAndThaws(helper);
     }
 
+    @GameTest(template = "winterexpansions:empty", timeoutTicks = 400)
+    public static void footstepsPackSnow(GameTestHelper helper) {
+        SnowChecks.footstepsPackSnow(helper);
+    }
+
     @GameTest(template = "winterexpansions:empty", skyAccess = true)
     public static void thinIceBreaksUnderAMob(GameTestHelper helper) {
         SnowChecks.thinIceBreaksUnderAMob(helper);

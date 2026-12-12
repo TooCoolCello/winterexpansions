@@ -28,6 +28,8 @@ The server decides all snow and ice. Clients only get what LoD adapters need to 
   Its draws come from `blanketUnit`, a smooth field on an 8 block lattice, so neighbours step one layer at a time (D27).
 - The snow line (D28): `SnowUpdater.groundCap` (height to most layers, `SnowMath.groundCap`) and the melt share
   (`SnowMath.meltShare`, by warmth) sit in the shared `SnowUpdater.layers` path, so the server and LoDs agree.
+- Packed paths (D29): `mixin/SnowTrampleMixin` wraps Entity.move's stepOn call into `SnowUpdater.trample`, which
+  presses snow down a layer at a time to 1. Server only; nothing is stored, and LoDs do not show it.
 - `snow/WeatherLog` (D9): per dimension, adds each tick's snow (while raining) and melt to the current sub-season's totals.
 - `snow/SnowUpdater` (D10): `onChunkLoad` catches a chunk up before it is sent; `tick` (end of each level tick) logs the
   weather, then updates due chunks of the rotation under the time budget and sends section updates to watching players.
