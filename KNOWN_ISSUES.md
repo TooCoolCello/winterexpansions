@@ -24,8 +24,13 @@ Each entry: the symptom in bold, the D number, what is known (numbers, when it h
 
 ## Snow everywhere (DECISIONS D8–D12)
 
-- (!) **Snow Real Magic still runs its own snow** (D3): with SRM installed, both mods add snow. Replacing SRM's tick waits for
-  the compat pass. The perf run times both side by side.
+- (·) **Snow Real Magic: plants and fences in a loading chunk get their snow a tick late** (D26): the catch-up cannot
+  touch SRM's blocks while the chunk loads, so they are covered on the next server tick, after the chunk was sent.
+- (·) **Snow Real Magic: a newer SRM can lose our hook without a word** (D26): the SRM mixins have `require = 0`, so an
+  SRM that renames `WorldTickHandler.tick` or `Hooks.randomTick` runs its own snow again beside ours. `runGameTestServerSrm`
+  fails on it; run it after every SRM update.
+- (·) **Snow Real Magic: far LoDs show covered blocks roughly** (D26): a covered plant shows as plain snow over the
+  ground, and a covered fence or slab keeps the snowy look the LoD last saw after it thaws, until the LoD reloads it.
 - (·) **Snow kept across a year boundary is never melted by the next year's melt** (D9): a chunk's delta for the new year
   starts from 0, so leftover snow (after a summer that did not melt it, or after an odd season jump) stays until dug. Seen
   only after `/season set` jumps; a normal year melts to 0 by summer.

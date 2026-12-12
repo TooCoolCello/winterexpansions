@@ -330,3 +330,26 @@ with 3.5% of the columns freezable water; catch-up on load 115.8 vs 95.8 in wint
 spring (0.6% water). So about 0.2-0.4 us per freezable column, about 60-90 us for a chunk that is all lake.
 Decision: keep updating ice on every pass. Rejected: updating ice only when its stage can change (a frost cache per
 chunk), because it would save about 2 us of a 25 us update on ordinary land and add state to save and sync.
+
+### D26 — Snow Real Magic: our depth in SRM's snowy blocks, SRM's own snow off (the user, 2026-12-12: "Yes, do it" and "Yes, cover them"; D3, D5)
+With SRM installed, this mod owns the depth. Mixins into SRM (`@Pseudo`, `require = 0`, never its config file): its
+`WorldTickHandler.tick` returns at once while `replaceVanillaSnow` is on (no SRM snowfall, and no SRM warm-biome ice melt,
+which lives there too), and in `Hooks.randomTick` its growth while it snows (`snowAccumulationNow`) and its temperature
+melt (`shouldMeltByTemperature`) answer false under `replaceVanillaSnow` and `replaceSereneSeasonsMelt`. SRM's melt by
+block light stays. Our updater puts the column's layers into SRM's blocks: a plant on ground that holds snow, and a
+fence, wall, gate, bottom slab or stair with air above, become SRM's snowy block at our depth (through `Hooks.convert`,
+so SRM's own rules and config decide what converts), grow and shrink with the column, and give the block back from the
+block entity when they melt to 0. Snow SRM placed counts as ours.
+SRM's blocks need the level (block entities, `convert`), and the chunk-load catch-up must not read or write the level
+(deadlock, D10). So in a loading chunk the SRM spots are queued and covered at the start of the next server tick under the
+tick budget: those spots, unlike vanilla snow, are not written before the chunk is sent; players may see a plant or fence
+get its snow a tick or a few after the chunk appears. Block entity update packets ride with our section packets, since the
+level sends those only in ticking chunks.
+Far LoDs (D5): the LoD column has no block entities, so an SRM snowy plant becomes air and vanilla snow with the column's
+layers goes over the ground; a covered fence or slab is the ground and gets vanilla snow on top. Same maths as the server.
+Common compiles against the Fabric SRM and Kiwi jars (the NeoForge `SnowVariant` extends a NeoForge interface) and
+never names `SnowVariant` or calls a method of `SnowBlockEntity` (both extend Fabric API types): SRM blocks are found by
+their registry namespace and the `layers` property, the contained state through a MethodHandle. All SRM types sit in
+`compat/SnowRealMagicCompat`'s nested class, loaded only with SRM present.
+Checked by `srmCoversPlantsAndFences`, run with SRM by `runGameTestServerSrm` (NeoForge), whose
+`mixin.debug.countInjections` fails the run when an SRM injection point matches nothing (tried: a wrong target fails it).

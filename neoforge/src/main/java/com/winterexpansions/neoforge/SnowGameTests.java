@@ -35,4 +35,9 @@ public final class SnowGameTests {
     public static void temperaturesMatchSereneSeasons(GameTestHelper helper) {
         SnowChecks.temperaturesMatchSereneSeasons(helper);
     }
+
+    @GameTest(template = "empty", skyAccess = true)
+    public static void srmCoversPlantsAndFences(GameTestHelper helper) {
+        SnowChecks.srmCoversPlantsAndFences(helper);
+    }
 }

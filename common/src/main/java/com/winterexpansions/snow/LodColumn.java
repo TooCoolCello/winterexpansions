@@ -1,6 +1,7 @@
 package com.winterexpansions.snow;
 
 import com.winterexpansions.compat.SereneSeasonsCompat;
+import com.winterexpansions.compat.SnowRealMagicCompat;
 import com.winterexpansions.core.IceMath;
 import com.winterexpansions.ice.LakeIce;
 import com.winterexpansions.ice.LakeIceBlock;
@@ -57,7 +58,9 @@ public final class LodColumn {
         if (b == null || !b.value().hasPrecipitation()) return; // the server leaves these columns alone too
         int maxDepth = LakeIce.maxDepth(sync.cfg());
 
-        for (int i = g + 1; i < n; i++) if (col[i].is(Blocks.SNOW)) col[i] = AIR;
+        // ponytail: an SRM-covered plant above the ground has no block entity here, so it goes to air; its snow comes
+        // back as vanilla snow. A covered fence or slab is the ground and keeps its LoD copy, stale when it thaws.
+        for (int i = g + 1; i < n; i++) if (col[i].is(Blocks.SNOW) || SnowRealMagicCompat.snowy(col[i])) col[i] = AIR;
         if (col[g].getBlock() instanceof LakeIceBlock || col[g].is(Blocks.ICE) && waterUnder(col, g, maxDepth) < maxDepth)
             col[g] = WATER;
         int t = n - 1;
@@ -91,9 +94,17 @@ public final class LodColumn {
         return f < 0 ? max : Math.min(max, g - f); // a floor above the water (leaves over it) gives no ice, as on the server
     }
 
+    /**
+     * Vanilla snow with the column's layers on {@code below}. With Snow Real Magic the server also covers plants, fences,
+     * walls, bottom slabs and stairs (D26); far away vanilla snow stands in for SRM's snowy blocks: over the plant, on
+     * top of the fence.
+     */
     private static void snow(BlockState[] col, int below, int layers) {
-        if (layers <= 0 || below + 1 >= col.length || !col[below + 1].isAir()) return;
-        if (!SnowUpdater.canHoldSnow(col[below], EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) return;
+        if (layers <= 0 || below + 1 >= col.length) return;
+        BlockState ground = col[below], above = col[below + 1];
+        boolean holds = SnowUpdater.canHoldSnow(ground, EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+        if (above.isAir() ? !holds && !SnowRealMagicCompat.coverable(ground) && !SnowRealMagicCompat.snowy(ground)
+                          : !holds || !SnowRealMagicCompat.coverable(above)) return;
         col[below + 1] = Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, layers);
     }
 }

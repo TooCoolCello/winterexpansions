@@ -8,6 +8,7 @@ build/
 run/
 runs/
 run-gametest/
+run-gametest-srm/
 run-eyes/
 run-perf/
 run-lod/

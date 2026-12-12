@@ -115,3 +115,7 @@ Read by grep or from the bottom, never whole.
 - Perf, D25: lake ice A/B in one run (scenario `iceAB`, checkerboard of chunks without the ice step). Per chunk update,
   mean us, ice on vs off: rotation winter 25.3 / 23.3, spring 27.5 / 25.5 (3.5% of columns freezable water); catch-up
   winter 115.8 / 95.8 (22% water), spring 66.8 / 67.3 (0.6%). Power plan Bitsum Highest Performance. Ice stays per pass.
+- SRM, D26: Snow Real Magic compat. Mixins turn off SRM's tick snow and its random-tick growth and temperature melt;
+  our depth goes into SRM's snowy plants, fences, slabs, stairs (live via the level; loading chunks queue the spots for
+  the next tick). LoD columns show vanilla snow there. GameTest `srmCoversPlantsAndFences` (6 per loader); new
+  `runGameTestServerSrm` (NeoForge, SRM 12.2.8 + Kiwi 15.8.9, countInjections on: a wrong target was tried and fails the run).

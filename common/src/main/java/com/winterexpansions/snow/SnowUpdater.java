@@ -2,6 +2,7 @@ package com.winterexpansions.snow;
 
 import com.winterexpansions.WinterExpansions;
 import com.winterexpansions.compat.SereneSeasonsCompat;
+import com.winterexpansions.compat.SnowRealMagicCompat;
 import com.winterexpansions.core.IceMath;
 import com.winterexpansions.core.SnowConfig;
 import com.winterexpansions.core.SnowMath;
@@ -12,6 +13,7 @@ import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.shorts.ShortOpenHashSet;
 import it.unimi.dsi.fastutil.shorts.ShortSet;
+import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +21,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -31,6 +34,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SnowLayerBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -60,6 +64,9 @@ public final class SnowUpdater {
         final LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
         final LongArrayFIFOQueue queuedAt = new LongArrayFIFOQueue();
         final Long2LongOpenHashMap lastUpdate = new Long2LongOpenHashMap(); // loaded chunks only
+        // Snow Real Magic spots found while a chunk loaded: covering a plant or fence goes through the level, which a
+        // loading chunk must not touch (deadlock), so it waits for the next tick (D26).
+        final ArrayDeque<SrmSpot> srm = new ArrayDeque<>();
 
         void enqueue(long pos, long time) {
             lastUpdate.put(pos, time);
@@ -67,6 +74,8 @@ public final class SnowUpdater {
             queuedAt.enqueue(time);
         }
     }
+
+    private record SrmSpot(long pos, int delta, int cap) {}
 
     private static Rotation rotation(ServerLevel level) {
         return ROTATIONS.computeIfAbsent(level.dimension(), k -> new Rotation());
@@ -97,6 +106,7 @@ public final class SnowUpdater {
         Rotation r = rotation(level);
         long now = level.getGameTime();
         long deadline = System.nanoTime() + cfg.tickBudgetMicros * 1000L;
+        if (!r.srm.isEmpty()) coverLoaded(level, r, deadline);
         int left = r.queue.size(); // each chunk at most once per tick
         while (left-- > 0 && System.nanoTime() < deadline) {
             long pos = r.queue.firstLong(), queuedAt = r.queuedAt.firstLong();
@@ -113,6 +123,24 @@ public final class SnowUpdater {
             update(level, chunk, true);
             r.enqueue(pos, now);
         }
+    }
+
+    /**
+     * Snow Real Magic spots queued by chunk loads, oldest first, under the tick budget. Players may see a loaded chunk's
+     * plants and fences get their snow a tick or a few after the chunk appears.
+     */
+    private static void coverLoaded(ServerLevel level, Rotation r, long deadline) {
+        Map<LevelChunk, Int2ObjectOpenHashMap<ShortSet>> touched = new HashMap<>();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        while (!r.srm.isEmpty() && System.nanoTime() < deadline) {
+            SrmSpot s = r.srm.poll();
+            pos.set(s.pos());
+            LevelChunk chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+            // ponytail: unloaded again before its turn; the mark has moved on, so this spot waits for its next change
+            if (chunk == null) continue;
+            srm(level, chunk, pos, s.delta(), s.cap(), touched.computeIfAbsent(chunk, k -> new Int2ObjectOpenHashMap<>()));
+        }
+        touched.forEach((chunk, changes) -> { if (!changes.isEmpty()) send(level, chunk, changes); });
     }
 
     /** Salt for the column hashes: a one-way hash of the seed, never the seed itself (D5 sends it to clients). */
@@ -212,7 +240,12 @@ public final class SnowUpdater {
                         canopyDelta += layerDelta(salt, x, z, y, cold, from[k], to[k], drift, cfg.canopyMaxLayers,
                             snowScratch, meltScratch);
                 }
-                changed |= apply(chunk, pos.set(x, groundY, z), groundDelta, groundCap, changes);
+                // With Snow Real Magic, a plant, fence, wall, bottom slab or stair at the ground gets SRM's snowy block.
+                int srmSpot = groundDelta == 0 || !SnowRealMagicCompat.PRESENT ? -1 : SnowRealMagicCompat.spot(
+                    chunk.getBlockState(pos.set(x, groundY - 1, z)), chunk.getBlockState(pos.set(x, groundY, z)), canHoldSnow(chunk, pos));
+                if (srmSpot < 0) changed |= apply(chunk, pos.set(x, groundY, z), groundDelta, groundCap, changes);
+                else if (live) changed |= srm(level, chunk, pos.set(x, groundY - 1 + srmSpot, z), groundDelta, groundCap, changes);
+                else rotation(level).srm.add(new SrmSpot(BlockPos.asLong(x, groundY - 1 + srmSpot, z), groundDelta, groundCap));
                 if (canopy) changed |= apply(chunk, pos.set(x, topY, z), canopyDelta, cfg.canopyMaxLayers, changes);
             }
         }
@@ -229,6 +262,17 @@ public final class SnowUpdater {
             var packet = new ClientboundSectionBlocksUpdatePacket(
                 SectionPos.of(chunk.getPos(), chunk.getSectionYFromSectionIndex(index)), e.getValue(), chunk.getSection(index));
             for (ServerPlayer p : players) p.connection.send(packet);
+        }
+        if (chunk.getBlockEntities().isEmpty()) return;
+        // Block entities ride along: Snow Real Magic keeps the covered block in one (the level sends those only in
+        // ticking chunks too).
+        for (var e : changes.int2ObjectEntrySet()) {
+            SectionPos section = SectionPos.of(chunk.getPos(), chunk.getSectionYFromSectionIndex(e.getIntKey()));
+            for (short packed : e.getValue()) {
+                BlockEntity be = chunk.getBlockEntity(section.relativeToBlockPos(packed));
+                Packet<?> packet = be == null ? null : be.getUpdatePacket();
+                if (packet != null) for (ServerPlayer p : players) p.connection.send(packet);
+            }
         }
     }
 
@@ -295,9 +339,26 @@ public final class SnowUpdater {
         return true;
     }
 
+    /** One Snow Real Magic spot through the level (live chunks only), with the snowy grass below it. */
+    private static boolean srm(ServerLevel level, LevelChunk chunk, BlockPos pos, int delta, int cap,
+                               Int2ObjectOpenHashMap<ShortSet> changes) {
+        int layers = SnowRealMagicCompat.apply(level, pos, delta, cap);
+        if (layers < 0) return false;
+        record(chunk, pos, changes);
+        BlockPos below = pos.below();
+        BlockState ground = chunk.getBlockState(below);
+        if (ground.hasProperty(BlockStateProperties.SNOWY) && ground.getValue(BlockStateProperties.SNOWY) != layers > 0)
+            set(chunk, below, ground.setValue(BlockStateProperties.SNOWY, layers > 0), changes);
+        return true;
+    }
+
     /** @param changes where a live chunk's changes are collected for its players; null while the chunk loads */
     public static void set(LevelChunk chunk, BlockPos pos, BlockState state, Int2ObjectOpenHashMap<ShortSet> changes) {
         chunk.setBlockState(pos, state, false);
+        record(chunk, pos, changes);
+    }
+
+    private static void record(LevelChunk chunk, BlockPos pos, Int2ObjectOpenHashMap<ShortSet> changes) {
         if (changes != null)
             changes.computeIfAbsent(chunk.getSectionIndex(pos.getY()), k -> new ShortOpenHashSet()).add(SectionPos.sectionRelativePos(pos));
     }

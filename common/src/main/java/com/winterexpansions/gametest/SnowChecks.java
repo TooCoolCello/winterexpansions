@@ -2,6 +2,7 @@ package com.winterexpansions.gametest;
 
 import com.winterexpansions.WinterExpansions;
 import com.winterexpansions.compat.SereneSeasonsCompat;
+import com.winterexpansions.compat.SnowRealMagicCompat;
 import com.winterexpansions.core.IceMath;
 import com.winterexpansions.core.SnowConfig;
 import com.winterexpansions.ice.LakeIce;
@@ -268,6 +269,87 @@ public final class SnowChecks {
         System.arraycopy(saved.melt(), 0, log.now().melt(), 0, 12);
         System.arraycopy(saved.ticks(), 0, log.now().ticks(), 0, 12);
         for (LevelChunk c : chunks) WinterExpansions.marks().set(c, new SnowMark(log.year(), log.now().copy()));
+    }
+
+    /**
+     * Snow Real Magic (D26). Without it a short grass plant, a fence and a bottom slab keep no snow. With it a winter
+     * covers all three with SRM's snowy blocks at the column's depth, a far LoD shows vanilla snow with the same layers
+     * there (over the plant, on top of the fence and the slab), a spring melt gives the blocks back, and a chunk caught
+     * up while loading gets its cover on the next server tick. That SRM's own snow is off is checked by the SRM run
+     * itself: mixin.debug.countInjections fails it when an SRM injection point matches nothing.
+     */
+    public static void srmCoversPlantsAndFences(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int layers = WinterExpansions.config().maxLayers;
+        BlockPos plant = new BlockPos(0, 2, 1), fence = new BlockPos(2, 2, 1), slab = new BlockPos(4, 2, 1); // template is 5 wide
+        BlockState[] raw = {Blocks.SHORT_GRASS.defaultBlockState(), Blocks.OAK_FENCE.defaultBlockState(), Blocks.OAK_SLAB.defaultBlockState()};
+        BlockPos[] spots = {plant, fence, slab};
+        helper.setBlock(plant.below(), Blocks.GRASS_BLOCK);
+        helper.setBlock(fence.below(), Blocks.STONE);
+        helper.setBlock(slab.below(), Blocks.STONE);
+        for (int i = 0; i < 3; i++) helper.setBlock(spots[i], raw[i]);
+        Set<LevelChunk> chunks = new HashSet<>();
+        for (BlockPos p : spots) chunks.add(level.getChunkAt(helper.absolutePos(p)));
+
+        WeatherLog log = WeatherLog.of(level);
+        SnowMark.Totals saved = log.now().copy();
+        boolean done = false;
+        try {
+            clear(log.now());
+            log.now().snow()[MID_WINTER] = 200; // always the cap
+            for (LevelChunk c : chunks) WinterExpansions.marks().set(c, new SnowMark(log.year(), SnowMark.EMPTY));
+            for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);
+            // the SRM run sets this, so a missing SRM there fails instead of passing on the half below
+            helper.assertTrue(SnowRealMagicCompat.PRESENT || !Boolean.getBoolean("winterexpansions.test.srm"), "Snow Real Magic is not loaded");
+            if (!SnowRealMagicCompat.PRESENT) {
+                for (int i = 0; i < 3; i++) {
+                    helper.assertTrue(helper.getBlockState(spots[i]) == raw[i], "untouched without Snow Real Magic: " + spots[i]);
+                    helper.assertBlockPresent(Blocks.AIR, spots[i].above());
+                }
+                done = true;
+                helper.succeed();
+                return;
+            }
+            for (BlockPos p : spots) assertSrm(helper, p, layers);
+            helper.assertBlockProperty(plant.below(), BlockStateProperties.SNOWY, true);
+
+            SnowSync sync = SnowSync.of(level);
+            double[] temps = new double[12];
+            for (BlockPos p : spots) {
+                BlockPos base = helper.absolutePos(new BlockPos(p.getX(), 0, p.getZ()));
+                BlockState[] col = new BlockState[6];
+                for (int y = 0; y < col.length; y++) col[y] = level.getBlockState(base.above(y));
+                LodColumn.update(sync, base.getX(), base.getZ(), col, base.getY(),
+                    y -> level.getNoiseBiome(base.getX() >> 2, y >> 2, base.getZ() >> 2), temps);
+                int at = p == plant ? p.getY() : p.getY() + 1;
+                if (!col[at].is(Blocks.SNOW) || col[at].getValue(SnowLayerBlock.LAYERS) != layers)
+                    helper.fail("far LoD gives " + col[at] + ", want " + layers + " vanilla snow layers", p.atY(at));
+            }
+
+            log.now().melt()[MID_SPRING] = 200;
+            for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);
+            for (int i = 0; i < 3; i++) helper.assertBlockPresent(raw[i].getBlock(), spots[i]);
+            helper.assertBlockProperty(plant.below(), BlockStateProperties.SNOWY, false);
+
+            // a chunk loading: no level access, the cover waits for the next tick
+            clear(log.now());
+            log.now().snow()[MID_WINTER] = 200;
+            for (LevelChunk c : chunks) WinterExpansions.marks().set(c, new SnowMark(log.year(), SnowMark.EMPTY));
+            for (LevelChunk c : chunks) SnowUpdater.update(level, c, false);
+            helper.assertBlockPresent(Blocks.SHORT_GRASS, plant);
+        } finally {
+            if (!done) restore(log, saved, chunks);
+        }
+        helper.succeedWhen(() -> {
+            for (BlockPos p : spots) assertSrm(helper, p, layers);
+        });
+    }
+
+    private static void assertSrm(GameTestHelper helper, BlockPos pos, int layers) {
+        BlockState state = helper.getBlockState(pos);
+        var prop = state.getBlock().getStateDefinition().getProperty("layers");
+        int found = !SnowRealMagicCompat.snowy(state) ? -1 : prop == null ? layers : (Integer) state.getValue(prop);
+        if (found != layers) helper.fail("expected Snow Real Magic snow with " + layers + " layers, found " + state, pos);
     }
 
     /** The one-lookup temperatures are Serene Seasons' own, in every biome, sub-season and height band. */

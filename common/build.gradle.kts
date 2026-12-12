@@ -44,6 +44,10 @@ dependencies {
     // Distant Horizons (optional, client, D21): LGPL-3.0, so common compiles against it; touched only from
     // compat/DistantHorizonsCompat, and only its loader-neutral core and API classes (no Minecraft types in what it calls).
     compileOnly("maven.modrinth:distanthorizons:${prop("distant_horizons")}")
+    // Snow Real Magic (optional, D26) and Kiwi, its library: the Fabric build, like Serene Seasons (the NeoForge
+    // SnowVariant extends a NeoForge interface). Touched only from compat/SnowRealMagicCompat and the @Pseudo Srm* mixins.
+    (if (obfuscated) "modCompileOnly" else "compileOnly")("maven.modrinth:snow-real-magic:${prop("snow_real_magic_fabric")}")
+    (if (obfuscated) "modCompileOnly" else "compileOnly")("maven.modrinth:kiwi:${prop("kiwi_fabric")}")
 }
 
 // The Architectury transformer recomputes stack frames, so it must load core's classes. It uses this configuration when

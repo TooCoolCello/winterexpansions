@@ -169,6 +169,28 @@ val copyPerfMods = tasks.register<Sync>("copyPerfMods") {
 }
 tasks.matching { it.name == "runServerPerf" }.configureEach { dependsOn(copyPerfMods) }
 
+// runGameTestServerSrm: the GameTests again with Snow Real Magic and Kiwi in run-gametest-srm/mods (D26), so
+// srmCoversPlantsAndFences runs its SRM half. countInjections fails the run when an SRM injection point matches
+// nothing (the Srm* mixins have require = 0, so a normal game with another SRM version only loses the hook).
+loom {
+    runs {
+        create("gameTestServerSrm") {
+            server()
+            environment("gameTestServer")
+            forgeTemplate("gameTestServer")
+            runDir("run-gametest-srm")
+            property("neoforge.enabledGameTestNamespaces", prop("mod_id"))
+            property("mixin.debug.countInjections", "true")
+            property("winterexpansions.test.srm", "true")
+        }
+    }
+}
+val copySrmMods = tasks.register<Sync>("copySrmMods") {
+    from(perfMods)
+    into(file("run-gametest-srm/mods"))
+}
+tasks.matching { it.name == "runGameTestServerSrm" }.configureEach { dependsOn(copySrmMods) }
+
 // The release jar holds nothing of the dev tools: no class of the dev bridge or the perf run, no mention in the metadata.
 val verifyNoEyes = tasks.register("verifyNoEyes") {
     val jarFile = tasks.named<AbstractArchiveTask>("remapJar").flatMap { it.archiveFile }
@@ -192,7 +214,7 @@ fun runDirOf(task: Task) = file(loom.runs.getByName(task.name.removePrefix("run"
 
 // Servers: EULA accepted (NeoForge checks it even for GameTests), a free port per run (-Pport=<n> pins it);
 // the GameTest world starts fresh every run.
-tasks.withType<JavaExec>().matching { it.name in setOf("runServer", "runGameTestServer", "runServerPerf") }.configureEach {
+tasks.withType<JavaExec>().matching { it.name in setOf("runServer", "runGameTestServer", "runGameTestServerSrm", "runServerPerf") }.configureEach {
     doFirst {
         val workingDir = runDirOf(this)
         workingDir.mkdirs()
@@ -205,6 +227,6 @@ tasks.withType<JavaExec>().matching { it.name in setOf("runServer", "runGameTest
         props.writeText((kept.filterNot { it.startsWith("level-seed=") && seed.isNotEmpty() } + seed + "server-port=$port")
             .joinToString("\n", postfix = "\n"))
         logger.lifecycle("$name: server-port=$port")
-        if (name == "runGameTestServer" || name == "runServerPerf") workingDir.resolve("world").deleteRecursively()
+        if (name.startsWith("runGameTestServer") || name == "runServerPerf") workingDir.resolve("world").deleteRecursively()
     }
 }

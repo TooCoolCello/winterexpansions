@@ -24,6 +24,7 @@ Python tools: `tools/.venv/Scripts/python.exe` (make it with `uv venv tools/.ven
 |---|---|---|
 | `run/` | `runClient`, `runServer` | The user's own test world. Scripts do not touch it |
 | `neoforge/versions/1.21.1/run-eyes/` | `runClientEyes` | Eyes & Hands: superflat `eyes_test`, creative, noon. Unfocused, behind other windows |
+| `neoforge/versions/1.21.1/run-gametest-srm/` | `runGameTestServerSrm` | The GameTests with SRM + Kiwi in its `mods`; fails on a missed SRM mixin. Run after touching SRM compat or updating SRM |
 | `neoforge/versions/1.21.1/run-perf/` | `runServerPerf` | Perf run: fresh fixed-seed world each run, SRM + Kiwi in its `mods` |
 | `build/qa/` | scripted runs | One log per run |
 

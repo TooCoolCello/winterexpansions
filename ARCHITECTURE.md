@@ -34,6 +34,10 @@ The server decides all snow and ice. Clients only get what LoD adapters need to 
   Seasons' pile removal (its ice melt stays, except on our lake ice, D14), `GrassUnderSnowMixin` keeps grass alive under snow (D11),
   `SnowOnIceMixin` lets snow stand on ice (D15).
 - `compat/SereneSeasonsCompat` is the only class that touches Serene Seasons.
+- Snow Real Magic (D26): `compat/SnowRealMagicCompat` is the only class that names SRM (its nested `Srm` class loads
+  only with SRM present). The updater asks it which spot of a column is SRM's (a plant, fence, slab) and writes the
+  layers there through the level; a loading chunk queues those spots (`Rotation.srm`) for the next tick. Mixins
+  `SrmWorldTickMixin` and `SrmRandomTickMixin` turn off SRM's snowfall and temperature melt.
 
 ## 2b. Lake ice (D4, D14)
 
