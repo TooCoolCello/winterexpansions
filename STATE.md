@@ -3,10 +3,10 @@
 <!-- Overwritten by the handoff skill at the end of every session. Under 40 lines: facts and file paths, no history. -->
 
 ## Goal now
-Far-LoD snow (D5): Voxy (D20) and Distant Horizons (D21, D22) done. DH radius cap waits on Carson (below).
+Far-LoD snow (D5): Voxy (D20) and Distant Horizons (D21-D23) done. DH radius cap waits on Carson (below).
 
 ## Build
-OK: :neoforge:1.21.1:runGameTestServer (16s, 0 warnings). `gb build` OK. Pushed `ecf545e`.
+OK: `gb test :neoforge:1.21.1:runGameTestServer` (25s, 0 warnings). `gb build` OK. Pushed `d4bd847`.
 
 ## Done this session
 - D21 (`common/.../compat/DistantHorizonsCompat.java`, new `compat/FarPass.java` shared with `VoxyCompat`): DH far
@@ -18,7 +18,9 @@ OK: :neoforge:1.21.1:runGameTestServer (16s, 0 warnings). `gb build` OK. Pushed 
   JFR on the live game: `jcmd <pid> JFR.start settings=profile duration=150s filename=...` (JDK 25 bin).
 - Cost, measured in one run (vsync off, superflat): FPS 236 idle, 235 during a pass. Game CPU 1.8 cores idle,
   4.35 during the 31 s winter pass. After the join pass, one "new data" pass re-read all 12,490 sections
-  (27.6 s, 0 changed): probably our own writes fed back through DH's save listener.
+  (27.6 s, 0 changed): our own writes fed back through DH's save listener.
+- D23: the listener skips one save per section our write has queued (`ours` in `DistantHorizonsCompat`). Rig: join
+  pass wrote 7,776 sections, no new-data pass after it.
 
 ## Next up
 1. If Carson wants it: a radius cap or more speed in `DistantHorizonsCompat.Pass` (left: DH reads, `LodColumn`).
@@ -38,4 +40,4 @@ OK: :neoforge:1.21.1:runGameTestServer (16s, 0 warnings). `gb build` OK. Pushed 
 - Keep Stonecutter's active version `1.21.1` when committing.
 
 ## Open questions for Carson
-- DH pass: 0 FPS cost, about 2.5 cores while it runs. Good enough, cap the radius, or also skip the 27 s re-read?
+- DH pass: 0 FPS cost, about 2.5 cores while it runs, re-read fixed (D23). Good enough, or cap the radius?
