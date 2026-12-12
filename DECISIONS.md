@@ -275,3 +275,21 @@ The spiral means near far land is done first and the horizon last.
 
 Rig: `-Plod=dh` on `lodclient.py` and `LOD=dh` on `lodcheck.sh` put DH in `run-lod/mods` instead of Voxy and its helpers.
 `lodcheck.sh` now passes only on a pass that writes sections (it passed on changed columns before, with 0 written).
+
+### D22 — Distant Horizons pass speed: lay out only up to the highest solid block; writes overlap reads (the user, 2026-12-12: C; D21)
+The user chose C (speed up first, then decide on a radius cap) over keeping D21's 381 s full pass or capping it.
+
+Profile (JFR, one full pass): 88% of the pass thread was in our per-column layout, not in DH. DH stores the sky over a
+column as air points, so each column was laid out a block at a time from the water bottom to the world top, about 380
+blocks on the superflat rig. Now only the part up to one block over the highest block that is not air is laid out; DH
+points over it are kept, cut at that height. Unchanged columns still return nothing, and the cut air merges back with
+the laid-out air (same id and light), so DH's data keeps its shape.
+
+Writes: `updateDataSourcesAsync` runs on DH's chunk-to-LoD pool. A pass now keeps up to 4 writes queued there (each
+source closed when DH is done with it, as DH does itself) and reads on; it waits for all of them before it logs.
+The pass log line now gives the time spent waiting on DH's writes.
+
+Measured, LoD rig, Bitsum Highest Performance, one full pass over 16,577 sections each: D21 381 s (16,320 written);
+layout cut 161 s (16,320 written, 95 s waiting on writes); plus overlapped writes 82.6 s (15,951 written, 9.4 s
+waiting). Separate runs: they swing 1.5-2x, the gain is larger than that. A radius cap stays open until the user
+judges this speed.

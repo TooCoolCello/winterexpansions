@@ -48,7 +48,8 @@ Each entry: the symptom in bold, the D number, what is known (numbers, when it h
   follows the lake-ice rules far away (it may show as water in a thaw). A chunk Voxy takes in between our re-read and our
   write loses to the far snow until the next pass. On Fabric only the client half is wired (blocks, sync, Voxy tick): the
   server side is not, so a Fabric server sends no sync yet.
-- (·) **Distant Horizons far snow is slow at DH's default distance** (D21): a full pass covers about 63 M columns and
-  takes about 6 min on one background thread, so during snowfall the horizon lags by minutes and the thread stays busy.
+- (·) **Distant Horizons far snow is slow at DH's default distance** (D21, D22): a full pass covers about 63 M columns and
+  takes about 80 s on one background thread (and DH's own pool for the writes), so during snowfall the horizon lags by a
+  minute or two and the thread is busy for most of each minute.
   It uses DH internals: a DH update that changes them turns far snow on DH off (one log line). Same lateness and race
   limits as Voxy above.

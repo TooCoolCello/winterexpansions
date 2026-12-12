@@ -22,12 +22,14 @@ import com.winterexpansions.snow.LodColumn;
 import com.winterexpansions.snow.SnowSync;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -54,6 +56,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class DistantHorizonsCompat {
     private static final long NEW_DATA_GAP_MILLIS = 10_000; // batches DH's new sections into one short pass
+    private static final int IN_FLIGHT = 4; // our writes queued on DH's chunk-to-LoD pool at once; its own chunks share it
     private static final boolean PRESENT = present();
 
     private static boolean failed; // DH changed: off for the session
@@ -150,6 +153,9 @@ public final class DistantHorizonsCompat {
         private BlockState[] states = new BlockState[0];
         private @Nullable Holder<Biome>[] biomes;
         private int sections, columns, written, stale;
+        private long writeNanos;
+        /** DH's writes still running, oldest first: they run on DH's own pool while this pass reads on. */
+        private final ArrayDeque<CompletableFuture<Void>> writing = new ArrayDeque<>();
 
         @SuppressWarnings("unchecked")
         Pass(AbstractDhWorld world, IDhLevel dh, ClientLevel level, Player player, SnowSync sync, int radiusChunks,
@@ -192,9 +198,10 @@ public final class DistantHorizonsCompat {
             } catch (Throwable e) {
                 WinterExpansions.LOG.warn("Distant Horizons far snow pass stopped", e);
             } finally {
+                while (!writing.isEmpty()) waitOldest();
                 WinterExpansions.LOG.info("Distant Horizons far snow{}: {} sections, {} columns changed, {} sections written"
-                    + " ({} columns left to newer data) in {} ms", only == null ? "" : " (new data)", sections, columns, written, stale,
-                    (System.nanoTime() - start) / 1_000_000);
+                    + " ({} columns left to newer data) in {} ms, {} ms of it waiting on DH's writes", only == null ? "" : " (new data)", sections,
+                    columns, written, stale, (System.nanoTime() - start) / 1_000_000, writeNanos / 1_000_000);
             }
         }
 
@@ -230,7 +237,9 @@ public final class DistantHorizonsCompat {
                 // D20: each column goes back only where DH still holds what was read: a chunk it took in meanwhile wins.
                 // ponytail: DH merges under its own lock after this check, so a chunk landing in between still loses;
                 // the next pass mends it
-                try (FullDataSourceV2 fresh = provider.get(pos); FullDataSourceV2 in = FullDataSourceV2.createEmpty(pos)) {
+                FullDataSourceV2 in = FullDataSourceV2.createEmpty(pos);
+                boolean sent = false;
+                try (FullDataSourceV2 fresh = provider.get(pos)) {
                     if (fresh == null) return false;
                     in.mapping.addAll(src.mapping); // the same ids as src
                     int set = 0;
@@ -248,16 +257,27 @@ public final class DistantHorizonsCompat {
                     if (set == 0) return true;
                     in.isEmpty = false;
                     in.applyToParent = true; // DH rebuilds the coarser levels from it
-                    dh.updateDataSourcesAsync(in).join();
+                    while (writing.size() >= IN_FLIGHT) waitOldest();
+                    writing.add(dh.updateDataSourcesAsync(in).whenComplete((r, e) -> in.close())); // as DH closes its own
+                    sent = true;
                     written++;
+                } finally {
+                    if (!sent) in.close();
                 }
             }
             return true;
         }
 
+        private void waitOldest() {
+            long w = System.nanoTime();
+            writing.poll().join();
+            writeNanos += System.nanoTime() - w;
+        }
+
         /**
          * One column, top down as DH keeps it, through {@link LodColumn}: the new column, or null when nothing changed. The
-         * part from the ground's water bottom up is laid out a block at a time; DH points under it are kept as they are.
+         * part from the ground's water bottom up to one block over the highest block that is not air is laid out a block at a
+         * time; DH points under and over it (DH stores the sky as air points, a few hundred blocks) are kept as they are.
          */
         private @Nullable LongArrayList column(FullDataSourceV2 src, LongArrayList col, int x, int z) throws DataCorruptedException {
             int n = col.size(), g = -1;
@@ -265,9 +285,14 @@ public final class DistantHorizonsCompat {
             if (g < 0) return null;
             long groundPoint = col.getLong(g);
             int top = FullDataPointUtil.getBottomY(col.getLong(0)) + FullDataPointUtil.getHeight(col.getLong(0)); // relative, exclusive
+            int solid = 0; // the highest point that is not air; the ground at the latest
+            while (state(src, FullDataPointUtil.getId(col.getLong(solid))).isAir()) solid++;
+            int solidTop = FullDataPointUtil.getBottomY(col.getLong(solid)) + FullDataPointUtil.getHeight(col.getLong(solid));
+            // one more on top: the air a top block's snow goes into (stored air over it, or unstored above the column)
+            int hi = solidTop < top ? solidTop + 1 : top + (top < height ? 1 : 0);
             int lo = Math.max(FullDataPointUtil.getBottomY(col.getLong(n - 1)), // the column's own bottom: nothing is laid out under it
                 FullDataPointUtil.getBottomY(groundPoint) + FullDataPointUtil.getHeight(groundPoint) - 1 - maxDepth - 1);
-            int len = top - lo + (top < height ? 1 : 0); // one more on top: the air a top block's snow goes into
+            int len = hi - lo;
             BlockState[] blocks = new BlockState[len];
             long[] from = new long[len]; // the DH point each block comes from; the ground's, with sky light only, above the column
             Arrays.fill(from, FullDataPointUtil.setSkyLight(FullDataPointUtil.setBlockLight(groundPoint, (byte) 0), 15));
@@ -277,7 +302,7 @@ public final class DistantHorizonsCompat {
                 int b = FullDataPointUtil.getBottomY(d), t = b + FullDataPointUtil.getHeight(d);
                 if (t <= lo) break;
                 BlockState s = state(src, FullDataPointUtil.getId(d));
-                for (int y = Math.max(b, lo); y < t; y++) {
+                for (int y = Math.max(b, lo), e = Math.min(t, hi); y < e; y++) {
                     blocks[y - lo] = s;
                     from[y - lo] = d;
                 }
@@ -289,9 +314,16 @@ public final class DistantHorizonsCompat {
             if (!changed) return null;
 
             LongArrayList out = new LongArrayList(n + 2);
+            for (int p = 0; p < n; p++) { // what lies over the laid-out part
+                long d = col.getLong(p);
+                int b = FullDataPointUtil.getBottomY(d), t = b + FullDataPointUtil.getHeight(d);
+                if (t <= hi) break;
+                int nb = Math.max(b, hi);
+                add(out, FullDataPointUtil.setHeight(FullDataPointUtil.setBottomY(d, nb), t - nb));
+            }
             for (int y = len - 1; y >= 0; y--) {
                 long d = from[y];
-                if (y == top - lo && blocks[y].isAir()) continue; // the air above the column stays unstored
+                if (lo + y >= top && blocks[y].isAir()) continue; // the air above the column stays unstored
                 int id = blocks[y] == before[y] ? FullDataPointUtil.getId(d) : newId(src, FullDataPointUtil.getId(d), blocks[y]);
                 add(out, FullDataPointUtil.encode(id, 1, lo + y, (byte) FullDataPointUtil.getBlockLight(d), (byte) FullDataPointUtil.getSkyLight(d)));
             }

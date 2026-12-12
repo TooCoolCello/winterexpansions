@@ -103,3 +103,6 @@ Read by grep or from the bottom, never whole.
   rejected every column (DH's id map from disk has no lookup). `LOD=dh bash tools/qa/lodcheck.sh`: PASS, 63.3 M columns,
   16,320 sections written in 381 s; far land white to the horizon
   (`neoforge/versions/1.21.1/run-lod/eyes/shots/dh_far_snow.png`). Gate green. Open: the full-pass cost at DH's radius.
+- LoD snow, D22: DH pass speed. JFR showed 88% in our column layout (DH stores the sky as air: about 380 blocks a column);
+  layout now stops one block over the highest solid block, and DH's writes overlap our reads (4 queued). Full pass 381 s
+  to 82.6 s, far land unchanged (`neoforge/versions/1.21.1/run-lod/eyes/shots/dh_far_snow_fast.png`). Gate green.
