@@ -108,3 +108,7 @@ Read by grep or from the bottom, never whole.
   to 82.6 s, far land unchanged (`neoforge/versions/1.21.1/run-lod/eyes/shots/dh_far_snow_fast.png`). Gate green.
 - LoD snow, D23: DH's save listener skips our own writes, so a pass that wrote no longer wakes a full re-read
   (12,490 sections, 27.6 s after a join, now none). Cost measured: 0 FPS, about 2.5 cores while a pass runs. Gate green.
+- Fabric, D24: server half wired (snow mark attachment, tick/chunk/level events, the common mixins). GameTest bodies moved
+  to common `gametest/SnowChecks`, one thin holder per loader; Fabric dev runs get GlitchCore's nested jars (typetools,
+  night-config). `gb :fabric:1.21.1:runGameTestServer`: all 5 pass, as on NeoForge. Release jar's mixins carry
+  intermediary names (no refmap needed).

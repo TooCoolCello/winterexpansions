@@ -18,6 +18,7 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.263 or newer, or Fabric
 - Lakes freeze from the shore inwards as winter goes on: first a thin sheet that breaks when anything stands on it
   (boats break through it too), then thicker ice that cracks under you and gives way if you land on it from a jump,
   then solid ice that snow settles on. Deep water stays open. It all thaws in spring; ice you placed yourself is never touched. (D4, D14)
+- Snow, drifts and lake ice now work on Fabric too, the same as on NeoForge. (D24)
 - With Voxy (NeoForge), far land shows the season's snow and lake ice too, not the snow of whenever you last saw it. It
   catches up within a minute or two of new snowfall; far away it shows where snow lies, not how deep. The client config
   `farSnow` turns it off. (D5, D18, D19, D20)

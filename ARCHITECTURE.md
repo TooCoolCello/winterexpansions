@@ -57,7 +57,7 @@ The server decides all snow and ice. Clients only get what LoD adapters need to 
 
 - `winterexpansions:snow_sync` (D16), server to client, `SnowSync`: salt, snow year, this and last year's weather totals,
   the config. Sent on arrival in a dimension with seasons and once a minute to all. The client only stores it
-  (`SnowSync.client`); LoD adapters read it to compute far columns. Registered on NeoForge only (Fabric is not wired).
+  (`SnowSync.client`); LoD adapters read it to compute far columns.
   `snow/LodColumn` gives one far column the server's snow and ice; `compat/VoxyCompat` (client, reflection only) feeds
   it Voxy's stored sections when a sync changes something and writes changed voxels back through Voxy's own path
   (D18, D19, D20). `compat/DistantHorizonsCompat` (client, compileOnly on DH's LGPL jar) does the same for Distant

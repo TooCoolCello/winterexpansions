@@ -308,3 +308,16 @@ own in-flight bookkeeping).
 
 Measured, LoD rig: join pass wrote 7,776 sections, no new-data pass followed (before: one 12,490-section re-read).
 Measured cost of a pass, same rig, one run: FPS 236 idle, 235 during a pass; game CPU 1.8 cores idle, 4.35 during it.
+
+### D24 — Fabric runs the server half too (the user, 2026-12-12: "lets do all 3"; D1, D10)
+Fabric now wires what NeoForge does: the chunk snow mark is a persistent Fabric API attachment with the same id and
+codec (`winterexpansions:snow_mark`), `ServerTickEvents.END_WORLD_TICK`, `ServerChunkEvents.CHUNK_LOAD`/`CHUNK_UNLOAD`
+and `ServerWorldEvents.UNLOAD` call the same `SnowUpdater` hooks, and `fabric.mod.json` loads the common mixin config.
+The Fabric release jar's mixins are remapped in place to intermediary names, so no refmap is needed.
+
+The GameTests' bodies moved to common (`gametest/SnowChecks`), with one thin holder per loader, because the two loaders
+name structures differently: NeoForge prefixes the holder's namespace to `template` (`empty`), Fabric takes `template`
+whole (`winterexpansions:empty`). One holder for both would need one of them to guess the other's naming.
+Fabric dev runs add GlitchCore's nested jars (typetools, night-config 3.6.7) to the run classpath, because Loom's dev
+runs do not load jar-in-jars of a remapped mod dependency; players' Fabric Loader does.
+Both loaders' GameTest runs pass all 5 tests.

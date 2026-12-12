@@ -51,6 +51,10 @@ dependencies {
     // Serene Seasons + GlitchCore: compiled against, and loaded in dev runs; players install them themselves.
     modImpl("maven.modrinth:serene-seasons:${prop("serene_seasons_fabric")}")
     modImpl("maven.modrinth:glitchcore:${prop("glitchcore_fabric")}")
+    // GlitchCore's nested jars (META-INF/jars), which dev runs do not load from a remapped mod dependency.
+    runtimeOnly("net.jodah:typetools:0.6.3")
+    runtimeOnly("com.electronwill.night-config:core:3.6.7")
+    runtimeOnly("com.electronwill.night-config:toml:3.6.7")
 
     commonDev(project(common.path, if (obfuscated) "namedElements" else "runtimeElements")) { isTransitive = false }
     commonDev(project(":core"))

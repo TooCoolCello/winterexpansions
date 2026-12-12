@@ -12,8 +12,14 @@
     ],
     "client": [
       "com.winterexpansions.fabric.WinterExpansionsFabricClient"
+    ],
+    "fabric-gametest": [
+      "com.winterexpansions.fabric.SnowGameTests"
     ]
   },
+  "mixins": [
+    "winterexpansions.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=${fabric_loader_version}",
     "fabric-api": ">=${fabric_api_version}",
