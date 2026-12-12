@@ -23,4 +23,6 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.test {
     useJUnitPlatform()
+    systemProperty("winterexpansions.root", rootDir.absolutePath) // ConfigReferenceCheck writes CONFIG_REFERENCE.md there
+    inputs.file(rootProject.file("CONFIG_REFERENCE.md")).optional()
 }

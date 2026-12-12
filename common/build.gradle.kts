@@ -39,6 +39,8 @@ dependencies {
     // Fabric build. Touched only from compat/SereneSeasonsCompat.
     (if (obfuscated) "modCompileOnly" else "compileOnly")("maven.modrinth:serene-seasons:${prop("serene_seasons_fabric")}")
     (if (obfuscated) "modCompileOnly" else "compileOnly")("maven.modrinth:glitchcore:${prop("glitchcore_fabric")}")
+    // Serene Seasons' ModConfig extends night-config types (GlitchCore jar-in-jars 3.6.7 on Fabric; NeoForge ships it).
+    compileOnly("com.electronwill.night-config:core:3.6.7")
 }
 
 // The Architectury transformer recomputes stack frames, so it must load core's classes. It uses this configuration when

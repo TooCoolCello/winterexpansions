@@ -67,3 +67,44 @@ The casino's bridge copied to `eyesandhands/` unchanged (it is NeoForge code, so
 no other run loads it. `verifyNoEyes` reads `remapJar`. Loom puts no `fml.modFolders` on the command line, so gb and `EYES_BUSY`
 match `winterexpansions/.gradle/loom-cache` (every run's launch.cfg path) instead. Not wired: the multiplayer server run and the
 bridge's own unit tests (they live in the casino repo). Fabric gets none until a Fabric-side look is needed.
+
+### D8 — Snow layers walk the sub-seasons in order (the user, 2026-12-11: replaces D3's formula)
+D3 summed all snow and all melt of a year and subtracted once, so the early-autumn melt cancelled the winter snow that fell after
+it. `SnowMath.layers` now adds each sub-season's snow (capped) and takes its melt (floored at 0) in snow-year order, with its own
+hash streams per sub-season (snow 16+2i, melt 17+2i), so melt can never run ahead of snow. Checks: `meltNeverRunsAheadOfSnow`,
+`snowAfterAMeltBuildsAgain`. The rest of D3 stands.
+
+### D9 — Weather log, chunk marks and the year rollover
+`WeatherLog` (SavedData `winterexpansions_weather`, per dimension) adds, every tick, `rateScale / ticksPerLayer` to the current
+sub-season's snow total while it rains and `meltScale x meltChance/100 x meltRolls/256` to its melt total; finished years are kept
+by number. Each chunk carries a `SnowMark` (year + the totals it was brought to; a NeoForge attachment, codec-saved). A new year
+starts only when the snow-year index goes from 6..11 back to 0..5: `/time set`, and Eyes & Hands' launch, move the Serene Seasons
+clock, and a jump to early autumn must not start a year. A chunk with no mark starts from the current year's start, so new chunks
+match their neighbours. Snow kept across a year boundary is never melted by the next year's melt (KNOWN_ISSUES).
+
+### D10 — The snow updater: catch-up on load, a timed rotation, its own sends
+`SnowUpdater` brings a chunk from its mark to the log in two places: on `ChunkEvent.Load` (written into the sections before the
+chunk is sent; reads only the chunk, since reading the level there can deadlock chunk loading) and in a rotation of loaded chunks,
+oldest first, each at most every `chunkIntervalTicks`, under `tickBudgetMicros` per tick. Stale queue entries are dropped; a chunk
+`getChunkNow` cannot see for now (below FULL, still in memory) stays queued until its Unload event, since it may come back
+without a new Load. Changes in live chunks go out as `ClientboundSectionBlocksUpdatePacket` to every player watching it:
+`ChunkHolder.blockChanged` only sends changes in ticking chunks, which left a green ring at the edge of view distance. Snowfall
+never grows a pile past `max(its height now, the cap)`, so cold biomes do not stack to 8 layers over the years. Ground is
+`MOTION_BLOCKING_NO_LEAVES`; under leaves it gets `underTreeFactor`, and the canopy top holds at most `canopyMaxLayers`.
+Serene Seasons' temperature is asked only for sub-seasons with snow or melt logged in the range (exact: the others add 0);
+this halved the catch-up cost in the perf run (D12).
+
+### D11 — Grass survives under snow
+Vanilla `SpreadingSnowyDirtBlock.canBeGrass` turns grass to dirt under more than one snow layer, which left bare dirt every spring.
+`GrassUnderSnowMixin` keeps grass alive under any snow pile below 8 layers. Proof: grass stayed green after a 4-layer winter melted.
+
+### D12 — The perf run: a playerless dev server, every system called at its real rate
+`runServerPerf` (the `perf` source set of `:neoforge`, dev only) starts a fresh fixed-seed world, force-loads a square, and reads
+`neoforge/src/perf/scenario.json`. With no player near, the game runs neither vanilla precipitation nor Serene Seasons' melt, so
+the harness calls each once per tick over every chunk at its real rate (vanilla: randomTickSpeed rolls of 1 in 48; Serene
+Seasons: `meltInChunk` x rolls) and times it; Snow Real Magic is timed through the same `tickPrecipitation` (its wrapper on) and
+vanilla with SRM's `forceVanillaIceSnowLogic` on and our snow switch off. The three run in a rotating order inside each tick, so
+A and B share the same ticks. Ours runs as in play and is timed by a perf-only mixin on `SnowUpdater.tick` and `onChunkLoad`;
+per season a fresh far square is loaded to time the catch-up. SRM and Kiwi go only into `run-perf/mods`. Results:
+`run-perf/perf-results.txt`; the server halts itself. `verifyNoEyes` now also fails on any perf class or mod id in the jar.
+Limit: the systems share one world, so each sees the others' snow; fine for timing, not for comparing looks.

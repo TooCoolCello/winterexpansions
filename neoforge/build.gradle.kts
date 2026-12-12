@@ -113,17 +113,52 @@ loom {
     }
 }
 
-// The release jar holds nothing of the dev bridge: no class of it, no mention in the mod's metadata.
+// ---- Perf run (dev only, neoforge/src/perf; NeoForge only) ------------------------------------------------------------
+// runServerPerf: a dedicated server with no players that times our snow against vanilla precipitation, Serene Seasons'
+// melt and Snow Real Magic in one run, driven by neoforge/src/perf/scenario.json. It writes run-perf/perf-results.txt
+// and halts itself; nothing reads the keyboard or mouse. SRM and Kiwi go into run-perf/mods only, so no other run
+// loads them. The world starts fresh every run. Check the power plan first (docs/DEVELOPMENT.md).
+val perf: SourceSet = sourceSets.create("perf") { // Stonecutter already points src/perf at neoforge/src/perf
+    compileClasspath += sourceSets.main.get().compileClasspath + sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output + sourceSets.main.get().runtimeClasspath
+}
+val perfMods = configurations.create("perfMods") { isCanBeConsumed = false; isTransitive = false }
+dependencies {
+    perfMods("maven.modrinth:snow-real-magic:${prop("snow_real_magic_neoforge")}")
+    perfMods("maven.modrinth:kiwi:${prop("kiwi_neoforge")}")
+}
+loom {
+    runs {
+        create("serverPerf") {
+            server()
+            runDir("run-perf")
+            source(perf)
+            programArgs("--nogui")
+            property("winterexpansions.perf.scenario", rootProject.file("neoforge/src/perf/scenario.json").absolutePath)
+            mods.create("main") { sourceSet(sourceSets.main.get()) }
+            mods.create("winterexpansions_perf") { sourceSet(perf) }
+        }
+    }
+}
+val copyPerfMods = tasks.register<Sync>("copyPerfMods") {
+    from(perfMods)
+    into(file("run-perf/mods"))
+}
+tasks.matching { it.name == "runServerPerf" }.configureEach { dependsOn(copyPerfMods) }
+
+// The release jar holds nothing of the dev tools: no class of the dev bridge or the perf run, no mention in the metadata.
 val verifyNoEyes = tasks.register("verifyNoEyes") {
     val jarFile = tasks.named<AbstractArchiveTask>("remapJar").flatMap { it.archiveFile }
     inputs.file(jarFile)
     doLast {
+        val devOnly = listOf("eyesandhands", "winterexpansions_perf", "winterexpansions/perf")
         ZipFile(jarFile.get().asFile).use { zip ->
-            val bad = zip.entries().asSequence().map { it.name }.filter { "eyesandhands" in it.lowercase() }.toMutableList()
+            val bad = zip.entries().asSequence().map { it.name }.filter { n -> devOnly.any { it in n.lowercase() } }.toMutableList()
             zip.getEntry("META-INF/neoforge.mods.toml")?.let { e ->
-                if ("eyesandhands" in zip.getInputStream(e).readBytes().decodeToString()) bad += "META-INF/neoforge.mods.toml names eyesandhands"
+                val toml = zip.getInputStream(e).readBytes().decodeToString()
+                devOnly.filter { it in toml }.forEach { bad += "META-INF/neoforge.mods.toml names $it" }
             }
-            if (bad.isNotEmpty()) throw GradleException("The release jar must not hold the dev bridge: $bad")
+            if (bad.isNotEmpty()) throw GradleException("The release jar must not hold the dev tools: $bad")
         }
     }
 }
@@ -134,7 +169,7 @@ fun runDirOf(task: Task) = file(loom.runs.getByName(task.name.removePrefix("run"
 
 // Servers: EULA accepted (NeoForge checks it even for GameTests), a free port per run (-Pport=<n> pins it);
 // the GameTest world starts fresh every run.
-tasks.withType<JavaExec>().matching { it.name in setOf("runServer", "runGameTestServer") }.configureEach {
+tasks.withType<JavaExec>().matching { it.name in setOf("runServer", "runGameTestServer", "runServerPerf") }.configureEach {
     doFirst {
         val workingDir = runDirOf(this)
         workingDir.mkdirs()
@@ -142,8 +177,11 @@ tasks.withType<JavaExec>().matching { it.name in setOf("runServer", "runGameTest
         val port = providers.gradleProperty("port").orNull ?: ServerSocket(0).use { it.localPort }.toString()
         val props = workingDir.resolve("server.properties")
         val kept = if (props.exists()) props.readLines().filterNot { it.startsWith("server-port=") } else emptyList()
-        props.writeText((kept + "server-port=$port").joinToString("\n", postfix = "\n"))
+        // the perf run's terrain is the same every run (a fixed seed), so runs compare
+        val seed = if (name == "runServerPerf") listOf("level-seed=winterexpansions-perf") else emptyList()
+        props.writeText((kept.filterNot { it.startsWith("level-seed=") && seed.isNotEmpty() } + seed + "server-port=$port")
+            .joinToString("\n", postfix = "\n"))
         logger.lifecycle("$name: server-port=$port")
-        if (name == "runGameTestServer") workingDir.resolve("world").deleteRecursively()
+        if (name == "runGameTestServer" || name == "runServerPerf") workingDir.resolve("world").deleteRecursively()
     }
 }

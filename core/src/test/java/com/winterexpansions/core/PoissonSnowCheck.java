@@ -8,10 +8,18 @@ import org.junit.jupiter.api.Test;
 class PoissonSnowCheck {
     private static final long SALT = 0x5EEDL;
 
+    /** Snow in sub-season 0, melt in sub-season 1 (a winter, then a spring). */
+    private static int layers(int x, int z, int year, double snow, double melt, int cap) {
+        double[] s = new double[12], m = new double[12];
+        s[0] = snow;
+        m[1] = melt;
+        return SnowMath.layers(SALT, x, z, year, s, m, cap);
+    }
+
     @Test
     void sameInputsSameLayers() {
         for (int x = -50; x < 50; x++)
-            assertEquals(SnowMath.layers(SALT, x, 7, 3, 2.5, 0.4, 8), SnowMath.layers(SALT, x, 7, 3, 2.5, 0.4, 8));
+            assertEquals(layers(x, 7, 3, 2.5, 0.4, 8), layers(x, 7, 3, 2.5, 0.4, 8));
     }
 
     @Test
@@ -19,7 +27,7 @@ class PoissonSnowCheck {
         for (int x = 0; x < 2000; x++) {
             int last = 0;
             for (double lambda = 0; lambda <= 12; lambda += 0.05) {
-                int now = SnowMath.layers(SALT, x, -x, 1, lambda, 0, 8);
+                int now = layers(x, -x, 1, lambda, 0, 8);
                 assertTrue(now >= last, "column " + x + " lost snow at lambda " + lambda);
                 last = now;
             }
@@ -31,7 +39,7 @@ class PoissonSnowCheck {
         for (int x = 0; x < 2000; x++) {
             int last = Integer.MAX_VALUE;
             for (double melt = 0; melt <= 12; melt += 0.05) {
-                int now = SnowMath.layers(SALT, x, x, 1, 6, melt, 8);
+                int now = layers(x, x, 1, 6, melt, 8);
                 assertTrue(now <= last, "column " + x + " gained snow while melting");
                 last = now;
             }
@@ -49,21 +57,48 @@ class PoissonSnowCheck {
         assertEquals(lambda, (double) sum / n, 0.03);
         // Coverage after one expected layer: 1 - e^-1.
         int covered = 0;
-        for (int i = 0; i < n; i++) if (SnowMath.layers(SALT, i, 0, 0, 1.0, 0, 8) > 0) covered++;
+        for (int i = 0; i < n; i++) if (layers(i, 0, 0, 1.0, 0, 8) > 0) covered++;
         assertEquals(1 - Math.exp(-1), (double) covered / n, 0.01);
     }
 
     @Test
     void capHolds() {
-        for (int x = 0; x < 1000; x++) assertTrue(SnowMath.layers(SALT, x, 0, 0, 500, 0, 4) <= 4);
+        for (int x = 0; x < 1000; x++) assertTrue(layers(x, 0, 0, 500, 0, 4) <= 4);
         assertEquals(4, SnowMath.inversePoisson(0.5, 10_000, 4));
     }
 
     @Test
     void everyYearLooksDifferent() {
         int differ = 0;
-        for (int x = 0; x < 1000; x++) if (SnowMath.layers(SALT, x, 0, 1, 2, 0, 8) != SnowMath.layers(SALT, x, 0, 2, 2, 0, 8)) differ++;
+        for (int x = 0; x < 1000; x++) if (layers(x, 0, 1, 2, 0, 8) != layers(x, 0, 2, 2, 0, 8)) differ++;
         assertTrue(differ > 400, "only " + differ + " of 1000 columns changed between years");
+    }
+
+    @Test
+    void meltNeverRunsAheadOfSnow() {
+        // D8: an autumn's melt must not cancel the winter after it.
+        for (int x = 0; x < 2000; x++) {
+            double[] s = new double[12], m = new double[12];
+            s[4] = 3;
+            int noMelt = SnowMath.layers(SALT, x, 0, 1, s, m, 4);
+            m[0] = m[1] = m[2] = 200; // early, mid and late autumn: Serene Seasons' default melt is about this
+            assertEquals(noMelt, SnowMath.layers(SALT, x, 0, 1, s, m, 4), "autumn melt took winter snow at column " + x);
+            m[6] = 200; // spring
+            assertEquals(0, SnowMath.layers(SALT, x, 0, 1, s, m, 4), "spring left snow at column " + x);
+        }
+    }
+
+    @Test
+    void snowAfterAMeltBuildsAgain() {
+        int covered = 0;
+        for (int x = 0; x < 2000; x++) {
+            double[] s = new double[12], m = new double[12];
+            s[3] = 4;
+            m[4] = 200;
+            s[5] = 4; // a cold snap after a thaw
+            if (SnowMath.layers(SALT, x, 0, 1, s, m, 4) > 0) covered++;
+        }
+        assertTrue(covered > 1800, "only " + covered + " of 2000 columns had snow after the cold snap");
     }
 
     @Test

@@ -6,6 +6,21 @@ or minor. Newest section at the top. An entry is removed when it is fixed (the f
 
 Each entry: the symptom in bold, the D number, what is known (numbers, when it happens), and what was not checked.
 
-## (Pass name) (DECISIONS Dn–)
+## Snow everywhere (DECISIONS D8–D12)
 
-- (·) **(Symptom in one line)** (Dn): (what is known; what was not tested).
+- (!) **Fabric does nothing yet** (D10): the Fabric entry point loads the config only; no chunk marks, events or mixins are
+  wired. NeoForge is the only loader with snow.
+- (!) **Snow Real Magic still runs its own snow** (D3): with SRM installed, both mods add snow. Replacing SRM's tick waits for
+  the compat pass. The perf run times both side by side.
+- (·) **Snow kept across a year boundary is never melted by the next year's melt** (D9): a chunk's delta for the new year
+  starts from 0, so leftover snow (after a summer that did not melt it, or after an odd season jump) stays until dug. Seen
+  only after `/season set` jumps; a normal year melts to 0 by summer.
+- (·) **Rare single layers in spring** (D8): after early and mid spring about 1 open column in 1000 still holds one layer
+  (4/7651 and 8/7658 in the test world; the maths expects about 5). Late spring and summer melt them.
+- (·) **Our snow costs more server time than what it replaces** (D12): in the perf run, 132-167 microseconds per tick
+  over 441 chunks against 60-106 for vanilla snow plus Serene Seasons' melt, with bursts up to the 500 microsecond budget.
+  Most of it is Serene Seasons' temperature per column and sub-season. A real year has more sub-seasons logged than the
+  perf world, so expect the high end. Not tried: caching temperatures per biome and height.
+- (·) **Under-tree thinning and reload stability have no automatic test** (D10): `SnowGameTests` covers snow landing,
+  the canopy layer, dug spots staying dug and spring melt on one chunk; thinner snow under trees and identical columns
+  after a reload were checked with a region-file dump and Eyes & Hands screenshots only.

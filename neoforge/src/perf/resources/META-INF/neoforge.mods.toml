@@ -1,0 +1,19 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "winterexpansions_perf"
+version = "0.1.0"
+displayName = "Winter Expansions perf run (dev only)"
+description = '''Times Winter Expansions' snow against vanilla, Serene Seasons and Snow Real Magic on a dev server. Never ship it.'''
+
+[[mixins]]
+config = "winterexpansions_perf.mixins.json"
+
+[[dependencies.winterexpansions_perf]]
+modId = "winterexpansions"
+type = "required"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"

@@ -22,13 +22,25 @@ fabric/    com.winterexpansions.fabric    ModInitializer, Fabric API events and 
 
 The server decides all snow and ice. Clients only get what LoD adapters need to compute the same answer (D5).
 
-## 2. (Main system)
+## 2. Snow
 
-(The mod's central framework: its main types, who ticks what, the life of one interaction from click to result.)
+- `core/SnowMath.layers` (D8): a column's layers for a year, from the per-sub-season snow and melt totals, in order. Pure.
+- `snow/WeatherLog` (D9): per dimension, adds each tick's snow (while raining) and melt to the current sub-season's totals.
+- `snow/SnowUpdater` (D10): `onChunkLoad` catches a chunk up before it is sent; `tick` (end of each level tick) logs the
+  weather, then updates due chunks of the rotation under the time budget and sends section updates to watching players.
+  Per column: ground and canopy heights, biome cold per sub-season (`compat/SereneSeasonsCompat.temperature`), drift noise,
+  then the layer difference since the chunk's mark is added or taken (air and existing snow only).
+- Mixins (`common/mixin`): `ServerLevelSnowMixin` turns off vanilla precipitation snow, `SereneMeltMixin` turns off Serene
+  Seasons' pile removal (its ice melt stays), `GrassUnderSnowMixin` keeps grass alive under snow (D11).
+- `compat/SereneSeasonsCompat` is the only class that touches Serene Seasons.
 
 ## 3. Data and saving
 
-(Saved data, data components, attachments; what a world upgrade must keep working.)
+- `WeatherLog`: SavedData `winterexpansions_weather` per dimension: year, the current totals, past years' totals by number.
+- `SnowMark`: per chunk (NeoForge attachment `winterexpansions:snow_mark`, codec), the year and totals the chunk was brought
+  to. Loader code reaches it through `ChunkMarks`. A chunk without one starts from its year's beginning.
+- `config/winterexpansions.json` (D6): written once with every key, never rewritten; `CONFIG_REFERENCE.md` is generated
+  by `ConfigReferenceCheck`.
 
 ## 4. Networking
 
@@ -50,3 +62,6 @@ The server decides all snow and ice. Clients only get what LoD adapters need to 
 
 Eyes & Hands (`eyesandhands/`, NeoForge only, D7): the `eyes` source set of `:neoforge`, loaded by the `clientEyes` run alone
 (that run's own Loom `mods` list replaces the global one). `verifyNoEyes` on `check` fails if the release jar names it.
+
+Perf run (`neoforge/src/perf`, NeoForge only, D12): the `perf` source set, loaded by the `serverPerf` run alone, with Snow
+Real Magic and Kiwi synced into `run-perf/mods` by `copyPerfMods`. `verifyNoEyes` also fails on any perf class or id.

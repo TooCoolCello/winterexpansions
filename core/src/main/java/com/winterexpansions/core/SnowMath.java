@@ -64,15 +64,21 @@ public final class SnowMath {
     }
 
     /**
-     * Layers of snow on a column in one snow year: fallen layers (capped) minus melted layers, never below 0.
+     * Layers of snow on a column in one snow year, walking its sub-seasons in order (D8, replaces D3's whole-year
+     * fallen minus melted): each sub-season first adds its own snow draw (capped at {@code cap}), then removes its own
+     * melt draw (never below 0). Melt only takes snow that already fell. A column is either cold (snow) or warm (melt)
+     * in one sub-season, and only the current sub-season's totals grow, so the count moves one way as the log grows.
      *
-     * @param lambdaSnow expected layers fallen this year (snowing ticks / 4096 x every multiplier)
-     * @param lambdaMelt expected layers melted this year
+     * @param snow expected layers fallen per sub-season (snowing ticks / 4096 x every multiplier); 0 where warm
+     * @param melt expected melt hits per sub-season; 0 where cold
      */
-    public static int layers(long salt, int x, int z, int year, double lambdaSnow, double lambdaMelt, int cap) {
-        int fallen = inversePoisson(unit(columnHash(salt, x, z, year, 0)), lambdaSnow, cap);
-        int melted = inversePoisson(unit(columnHash(salt, x, z, year, 1)), lambdaMelt, cap);
-        return Math.max(0, fallen - melted);
+    public static int layers(long salt, int x, int z, int year, double[] snow, double[] melt, int cap) {
+        int n = 0;
+        for (int i = 0; i < snow.length; i++) {
+            if (snow[i] > 0) n = Math.min(cap, n + inversePoisson(unit(columnHash(salt, x, z, year, 16 + 2 * i)), snow[i], cap));
+            if (melt[i] > 0) n = Math.max(0, n - inversePoisson(unit(columnHash(salt, x, z, year, 17 + 2 * i)), melt[i], cap));
+        }
+        return n;
     }
 
     /**

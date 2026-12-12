@@ -1,0 +1,8 @@
+{
+  "radius": 10,
+  "warmupTicks": 200,
+  "ticks": 1200,
+  "seasons": ["MID_WINTER", "MID_SPRING"],
+  "catchUpRadius": 5,
+  "loadTimeoutSeconds": 300
+}

@@ -24,6 +24,7 @@ Python tools: `tools/.venv/Scripts/python.exe` (make it with `uv venv tools/.ven
 |---|---|---|
 | `run/` | `runClient`, `runServer` | The user's own test world. Scripts do not touch it |
 | `neoforge/versions/1.21.1/run-eyes/` | `runClientEyes` | Eyes & Hands: superflat `eyes_test`, creative, noon. Unfocused, behind other windows |
+| `neoforge/versions/1.21.1/run-perf/` | `runServerPerf` | Perf run: fresh fixed-seed world each run, SRM + Kiwi in its `mods` |
 | `build/qa/` | scripted runs | One log per run |
 
 - One Gradle or Minecraft run at a time. While a game runs, gb answers BUSY (exit 75).
@@ -42,6 +43,23 @@ MCP server `eyes` (`.mcp.json`), skill `eyes-and-hands`, source in `eyesandhands
 5. `game_stop` before any build.
 
 Without the MCP tools: `python eyesandhands/mcp/eyes_mcp.py call <tool> '<json>'`.
+
+Traps in this repo:
+- `game_restart` fails here: the MCP's shell has no JAVA_HOME for the build. Stop, `gb build`, then `game_launch` with
+  `fresh:false`.
+- `game_launch` sets noon and turns `doDaylightCycle` off, which moves and then freezes the Serene Seasons clock. Turn the
+  gamerule back on before a seasons run; never use `/time set` there (it jumps the season).
+- Snow over a whole year in a few minutes: `run-eyes/config/sereneseasons/seasons.toml` `sub_season_duration = 1` and
+  `run-eyes/config/winterexpansions.json` `rateScale` 0.8 (both outside git; edit only while the game is stopped), then
+  `/weather rain` and `/tick sprint`. Check results with a region-file dump before screenshots.
+
+## Perf run (dev only, D12)
+
+`gb :neoforge:1.21.1:runServerPerf` (about 3 minutes). First `powercfg /getactivescheme`: if the PC is throttled, see the
+user's global rules. A dedicated server with no players loads the square in `neoforge/src/perf/scenario.json`, times ours,
+vanilla precipitation, Serene Seasons' melt and Snow Real Magic in the same ticks per season, plus our catch-up per loaded
+chunk, writes `neoforge/versions/1.21.1/run-perf/perf-results.txt` (microseconds per tick) and halts. Nothing touches the
+keyboard or mouse. Compare numbers within one run only (they swing 1.5-2x between runs).
 
 ## Art checks
 

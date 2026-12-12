@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.winterexpansions.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "GrassUnderSnowMixin",
+    "SereneMeltMixin",
+    "ServerLevelSnowMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

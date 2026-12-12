@@ -11,7 +11,11 @@ changes do not go here (they go in `PROGRESS.md`).
 The first release, for Minecraft 1.21.1 on NeoForge 21.1.263 or newer, or Fabric (Loader 0.20.1+, Fabric API).
 
 ### Added
-- (change) (Dn)
+- Snow builds up over the whole winter to a set depth (4 layers by default), with drifts, and melts back in spring.
+  Chunks you were away from show the snow they missed as soon as they load. Needs Serene Seasons. (D3, D8, D9, D10)
+- Snow lies thinner under trees, and a thin layer rests on the leaves. (D10)
+- Grass stays green under snow instead of turning to dirt. (D11)
+- One config file, `config/winterexpansions.json`; every key is listed in `CONFIG_REFERENCE.md`. (D6)
 
 ### Changed
 

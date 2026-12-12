@@ -6,20 +6,38 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import sereneseasons.api.season.Season;
 import sereneseasons.api.season.SeasonHelper;
+import sereneseasons.init.ModConfig;
+import sereneseasons.init.ModTags;
 import sereneseasons.season.SeasonHooks;
 
 /**
- * The only class that touches Serene Seasons (required, D3). {@code SeasonHooks} sits in Serene Seasons' internal
- * package, so a rename there breaks this file alone.
+ * The only class that touches Serene Seasons (required, D3). {@code SeasonHooks}, {@code ModConfig} and
+ * {@code ModTags} sit in Serene Seasons' internal packages, so a rename there breaks this file alone.
  */
 public final class SereneSeasonsCompat {
     /** Sub-seasons in Serene Seasons' order: EARLY_SPRING ... LATE_WINTER. */
     public static final Season.SubSeason[] SUB_SEASONS = Season.SubSeason.values();
+    /** The snow year starts at EARLY_AUTUMN (D3), so one year holds one winter and its melt. */
+    public static final int SNOW_YEAR_START = Season.SubSeason.EARLY_AUTUMN.ordinal();
 
     private SereneSeasonsCompat() {}
 
     public static Season.SubSeason subSeason(Level level) {
         return SeasonHelper.getSeasonState(level).getSubSeason();
+    }
+
+    /** 0 = EARLY_AUTUMN ... 11 = LATE_SUMMER. */
+    public static int snowYearIndex(Level level) {
+        return Math.floorMod(subSeason(level).ordinal() - SNOW_YEAR_START, 12);
+    }
+
+    public static Season.SubSeason subSeasonAtSnowYearIndex(int index) {
+        return SUB_SEASONS[(index + SNOW_YEAR_START) % 12];
+    }
+
+    /** Serene Seasons has seasons in this dimension (its dimension whitelist). */
+    public static boolean hasSeasons(Level level) {
+        return ModConfig.seasons.isDimensionWhitelisted(level.dimension());
     }
 
     /** Ticks into the current sub-season, from Serene Seasons' cycle position. */
@@ -32,8 +50,19 @@ public final class SereneSeasonsCompat {
         return SeasonHelper.getSeasonState(level).getSubSeasonDuration();
     }
 
-    /** Temperature of a position in a given sub-season, altitude included (Serene Seasons' own adjustment). */
-    public static float temperature(Season.SubSeason subSeason, Holder<Biome> biome, BlockPos pos) {
+    /**
+     * Temperature of a position in a given sub-season, altitude included (Serene Seasons' own adjustment). Biomes on
+     * Serene Seasons' blacklist keep their vanilla temperature, as in its own melt check (getBiomeTemperature gives
+     * exactly that for them, whatever the sub-season).
+     */
+    public static float temperature(Level level, Season.SubSeason subSeason, Holder<Biome> biome, BlockPos pos) {
+        if (biome.is(ModTags.Biomes.BLACKLISTED_BIOMES)) return SeasonHooks.getBiomeTemperature(level, biome, pos);
         return SeasonHooks.getBiomeTemperatureInSeason(subSeason, biome, pos);
+    }
+
+    /** Serene Seasons' melt chance per column per tick in a sub-season: melt_percent x melt_rolls / 256 (one random column per roll). */
+    public static double meltPerTick(Season.SubSeason subSeason) {
+        var p = ModConfig.seasons.getSeasonProperties(subSeason);
+        return p.meltChance() / 100.0 * p.meltRolls() / 256.0;
     }
 }

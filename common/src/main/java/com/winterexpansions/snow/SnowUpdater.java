@@ -1,0 +1,260 @@
+package com.winterexpansions.snow;
+
+import com.winterexpansions.WinterExpansions;
+import com.winterexpansions.compat.SereneSeasonsCompat;
+import com.winterexpansions.core.SnowConfig;
+import com.winterexpansions.core.SnowMath;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
+import it.unimi.dsi.fastutil.shorts.ShortOpenHashSet;
+import it.unimi.dsi.fastutil.shorts.ShortSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.SectionPos;
+import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SnowLayerBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+/**
+ * Brings each chunk's snow up to date with the {@link WeatherLog} (D3): once when it loads (catch-up, before it is
+ * sent to anyone), then in rotation while it stays loaded, a few chunks per tick under {@code tickBudgetMicros}.
+ * An update adds or removes only the difference between the chunk's {@link SnowMark} and the log now, so dug paths
+ * stay dug and snow that survived a summer is never deleted at a year rollover.
+ *
+ * <p>Each column has two possible snow spots: the ground (top of MOTION_BLOCKING_NO_LEAVES) and, under trees, the
+ * top of the leaves (MOTION_BLOCKING). Ground under leaves gets {@code underTreeFactor} of the open-ground snowfall.
+ */
+public final class SnowUpdater {
+    private static final float SNOW_TEMPERATURE = 0.15F; // vanilla Biome.coldEnoughToSnow and Serene Seasons both use it
+    private static final Map<ResourceKey<Level>, Rotation> ROTATIONS = new HashMap<>();
+
+    private SnowUpdater() {}
+
+    /**
+     * Loaded chunks of one dimension, oldest update first. Each entry carries the time it was queued: an entry whose
+     * time no longer matches {@code lastUpdate} is stale (the chunk unloaded, or reloaded and was queued again) and is
+     * dropped, so every loaded chunk has exactly one live entry and the queue stays in time order.
+     */
+    private static final class Rotation {
+        final LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
+        final LongArrayFIFOQueue queuedAt = new LongArrayFIFOQueue();
+        final Long2LongOpenHashMap lastUpdate = new Long2LongOpenHashMap(); // loaded chunks only
+
+        void enqueue(long pos, long time) {
+            lastUpdate.put(pos, time);
+            queue.enqueue(pos);
+            queuedAt.enqueue(time);
+        }
+    }
+
+    private static Rotation rotation(ServerLevel level) {
+        return ROTATIONS.computeIfAbsent(level.dimension(), k -> new Rotation());
+    }
+
+    /** A chunk reached FULL. Its snow is written into its sections directly: it has not been sent yet. */
+    public static void onChunkLoad(ServerLevel level, LevelChunk chunk) {
+        if (!SereneSeasonsCompat.hasSeasons(level)) return;
+        update(level, chunk, false);
+        rotation(level).enqueue(chunk.getPos().toLong(), level.getGameTime());
+    }
+
+    public static void onChunkUnload(ServerLevel level, LevelChunk chunk) {
+        Rotation r = ROTATIONS.get(level.dimension());
+        if (r != null) r.lastUpdate.remove(chunk.getPos().toLong()); // its queue entry goes stale
+    }
+
+    public static void onLevelUnload(ServerLevel level) {
+        ROTATIONS.remove(level.dimension());
+    }
+
+    /** End of each server tick of a dimension: log the weather, then update loaded chunks oldest first. */
+    public static void tick(ServerLevel level) {
+        if (!SereneSeasonsCompat.hasSeasons(level)) return;
+        WeatherLog.of(level).tick(level);
+        SnowConfig cfg = WinterExpansions.config();
+        Rotation r = rotation(level);
+        long now = level.getGameTime();
+        long deadline = System.nanoTime() + cfg.tickBudgetMicros * 1000L;
+        int left = r.queue.size(); // each chunk at most once per tick
+        while (left-- > 0 && System.nanoTime() < deadline) {
+            long pos = r.queue.firstLong(), queuedAt = r.queuedAt.firstLong();
+            boolean live = r.lastUpdate.containsKey(pos) && r.lastUpdate.get(pos) == queuedAt;
+            if (live && now - queuedAt < cfg.chunkIntervalTicks) break; // in time order: everything after is newer
+            r.queue.dequeueLong();
+            r.queuedAt.dequeueLong();
+            if (!live) continue;
+            LevelChunk chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(pos), ChunkPos.getZ(pos));
+            if (chunk == null) { // below FULL for now (its players left) but still in memory: it may come back without a
+                r.enqueue(pos, now); // new Load event, so it stays in the rotation until its Unload event
+                continue;
+            }
+            update(level, chunk, true);
+            r.enqueue(pos, now);
+        }
+    }
+
+    /** Salt for the column hashes: a one-way hash of the seed, never the seed itself (D5 sends it to clients). */
+    public static long salt(ServerLevel level) {
+        return SnowMath.mix(level.getSeed() ^ 0x57494E544552L);
+    }
+
+    /**
+     * Applies the snow difference between the chunk's mark and the log now.
+     *
+     * <p>Both ways write straight into the chunk and read nothing outside it (reading the level while a chunk loads can
+     * deadlock chunk loading). A live chunk's changes are then sent to the players watching it as section updates: the
+     * level's own path (ChunkHolder.blockChanged) only sends changes in ticking chunks, so the visible chunks beyond
+     * simulation distance would keep their old snow.
+     *
+     * @param live true for a chunk players may already have; false while it is still loading (not sent yet)
+     */
+    public static void update(ServerLevel level, LevelChunk chunk, boolean live) {
+        WeatherLog log = WeatherLog.of(level);
+        ChunkMarks marks = WinterExpansions.marks();
+        SnowMark mark = marks.get(chunk);
+        // A chunk without a mark (new, or from before this mod) starts from the beginning of the current year, so it
+        // matches its neighbours instead of showing a bare patch.
+        if (mark == null) mark = new SnowMark(log.year, SnowMark.EMPTY);
+        if (mark.year() == log.year && mark.totals().sameAs(log.now)) return;
+        if (mark.year() > log.year) mark = new SnowMark(log.year, SnowMark.EMPTY); // log was reset: start over
+
+        SnowConfig cfg = WinterExpansions.config();
+        long salt = salt(level);
+        boolean[] cold = new boolean[12];
+        double[] snowFrom = new double[12], meltFrom = new double[12], snowTo = new double[12], meltTo = new double[12];
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int minX = chunk.getPos().getMinBlockX(), minZ = chunk.getPos().getMinBlockZ();
+        Int2ObjectOpenHashMap<ShortSet> changes = live ? new Int2ObjectOpenHashMap<>() : null;
+        boolean changed = false;
+        // Sub-seasons with no snow and no melt logged in any year of the range need no temperature (the costly part):
+        // their totals are 0 whether the column is cold or not.
+        boolean[] needed = new boolean[12];
+        for (int y = mark.year(); y <= log.year; y++) {
+            SnowMark.Totals to = log.totals(y);
+            if (to == null) continue;
+            for (int i = 0; i < 12; i++) needed[i] |= to.snow()[i] != 0 || to.melt()[i] != 0;
+        }
+
+        for (int lx = 0; lx < 16; lx++) {
+            for (int lz = 0; lz < 16; lz++) {
+                int x = minX + lx, z = minZ + lz;
+                int groundY = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, lx, lz) + 1;
+                int topY = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, lx, lz) + 1;
+                pos.set(x, groundY, z);
+                Holder<Biome> biome = chunk.getNoiseBiome(x >> 2, groundY >> 2, z >> 2);
+                if (!biome.value().hasPrecipitation()) continue;
+                for (int i = 0; i < 12; i++)
+                    cold[i] = needed[i] && SereneSeasonsCompat.temperature(level, SereneSeasonsCompat.subSeasonAtSnowYearIndex(i), biome, pos) < SNOW_TEMPERATURE;
+
+                double drift = 1 + cfg.driftStrength * (2 * SnowMath.driftNoise(salt, x, z, cfg.driftWavelength) - 1);
+                boolean canopy = topY > groundY;
+                int groundDelta = 0, canopyDelta = 0;
+                for (int y = mark.year(); y <= log.year; y++) {
+                    SnowMark.Totals to = log.totals(y);
+                    if (to == null) continue; // a year from before the log existed
+                    SnowMark.Totals from = y == mark.year() ? mark.totals() : SnowMark.EMPTY;
+                    groundDelta += layerDelta(salt, x, z, y, cold, from, to, drift * (canopy ? cfg.underTreeFactor : 1),
+                        cfg.maxLayers, snowFrom, meltFrom, snowTo, meltTo);
+                    if (canopy && cfg.canopyMaxLayers > 0)
+                        canopyDelta += layerDelta(salt, x, z, y, cold, from, to, drift, cfg.canopyMaxLayers,
+                            snowFrom, meltFrom, snowTo, meltTo);
+                }
+                changed |= apply(chunk, pos.set(x, groundY, z), groundDelta, cfg.maxLayers, changes);
+                if (canopy) changed |= apply(chunk, pos.set(x, topY, z), canopyDelta, cfg.canopyMaxLayers, changes);
+            }
+        }
+        marks.set(chunk, new SnowMark(log.year, log.now.copy()));
+        chunk.setUnsaved(true); // the mark changed even where no block did
+        if (changed && live) send(level, chunk, changes);
+    }
+
+    private static void send(ServerLevel level, LevelChunk chunk, Int2ObjectOpenHashMap<ShortSet> changes) {
+        List<ServerPlayer> players = level.getChunkSource().chunkMap.getPlayers(chunk.getPos(), false);
+        if (players.isEmpty()) return;
+        for (var e : changes.int2ObjectEntrySet()) {
+            int index = e.getIntKey();
+            var packet = new ClientboundSectionBlocksUpdatePacket(
+                SectionPos.of(chunk.getPos(), chunk.getSectionYFromSectionIndex(index)), e.getValue(), chunk.getSection(index));
+            for (ServerPlayer p : players) p.connection.send(packet);
+        }
+    }
+
+    /** Layers at {@code to} minus layers at {@code from} for one column and one year. Scratch arrays are reused. */
+    private static int layerDelta(long salt, int x, int z, int year, boolean[] cold, SnowMark.Totals from,
+                                  SnowMark.Totals to, double snowFactor, int cap,
+                                  double[] snowFrom, double[] meltFrom, double[] snowTo, double[] meltTo) {
+        if (from.sameAs(to)) return 0;
+        for (int i = 0; i < 12; i++) {
+            snowFrom[i] = cold[i] ? from.snow()[i] * snowFactor : 0;
+            meltFrom[i] = cold[i] ? 0 : from.melt()[i];
+            snowTo[i] = cold[i] ? to.snow()[i] * snowFactor : 0;
+            meltTo[i] = cold[i] ? 0 : to.melt()[i];
+        }
+        return SnowMath.layers(salt, x, z, year, snowTo, meltTo, cap) - SnowMath.layers(salt, x, z, year, snowFrom, meltFrom, cap);
+    }
+
+    /**
+     * Adds or removes {@code delta} layers at one spot. Only air or existing snow changes: dug and built spots stay.
+     * Snowfall never takes a spot above {@code cap} (snow kept from an earlier year plus this year's would otherwise
+     * stack up to full blocks in biomes that never thaw); deeper snow a player made stays as it is.
+     */
+    private static boolean apply(LevelChunk chunk, BlockPos pos, int delta, int cap, Int2ObjectOpenHashMap<ShortSet> changes) {
+        if (delta == 0) return false;
+        BlockState state = chunk.getBlockState(pos);
+        BlockState next;
+        if (state.is(Blocks.SNOW)) {
+            int now = state.getValue(SnowLayerBlock.LAYERS);
+            int layers = delta > 0 ? Math.min(now + delta, Math.max(now, cap)) : now + delta;
+            if (layers == now) return false;
+            next = layers <= 0 ? Blocks.AIR.defaultBlockState() : state.setValue(SnowLayerBlock.LAYERS, layers);
+        } else if (state.isAir() && delta > 0 && cap > 0 && canHoldSnow(chunk, pos)) {
+            next = Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, Math.min(delta, cap));
+        } else {
+            return false;
+        }
+        set(chunk, pos, next, changes);
+        // Grass, podzol and mycelium show snowy sides under snow; vanilla sets that through a neighbour update.
+        BlockPos below = pos.below();
+        BlockState ground = chunk.getBlockState(below);
+        if (ground.hasProperty(BlockStateProperties.SNOWY)) {
+            boolean snowy = next.is(BlockTags.SNOW);
+            if (ground.getValue(BlockStateProperties.SNOWY) != snowy)
+                set(chunk, below, ground.setValue(BlockStateProperties.SNOWY, snowy), changes);
+        }
+        return true;
+    }
+
+    /** @param changes where a live chunk's changes are collected for its players; null while the chunk loads */
+    private static void set(LevelChunk chunk, BlockPos pos, BlockState state, Int2ObjectOpenHashMap<ShortSet> changes) {
+        chunk.setBlockState(pos, state, false);
+        if (changes != null)
+            changes.computeIfAbsent(chunk.getSectionIndex(pos.getY()), k -> new ShortOpenHashSet()).add(SectionPos.sectionRelativePos(pos));
+    }
+
+    /** SnowLayerBlock.canSurvive, reading the chunk only (the column below is always in the same chunk). */
+    static boolean canHoldSnow(LevelChunk chunk, BlockPos pos) {
+        BlockPos below = pos.below();
+        BlockState ground = chunk.getBlockState(below);
+        if (ground.is(BlockTags.SNOW_LAYER_CANNOT_SURVIVE_ON)) return false;
+        if (ground.is(BlockTags.SNOW_LAYER_CAN_SURVIVE_ON)) return true;
+        return Block.isFaceFull(ground.getCollisionShape(chunk, below), Direction.UP)
+            || ground.is(Blocks.SNOW) && ground.getValue(SnowLayerBlock.LAYERS) == 8;
+    }
+}

@@ -1,30 +1,38 @@
-# STATE (2026-11-29)
+# STATE (2026-12-11)
 
 <!-- Overwritten by the handoff skill at the end of every session. Under 40 lines: facts and file paths, no history. -->
 
 ## Goal now
-Item 1 (snow everywhere) on NeoForge, then ice (D4), then compat, then exact LoD snow (D5).
+Item 1 (snow everywhere) done on NeoForge. Next: ice (D4), then compat, then exact LoD snow (D5).
 
 ## Build
-OK: build (16s, 0 warnings). Full log: .claude/logs/gradle-last.log
+OK: :neoforge:1.21.1:runGameTestServer (20s, 0 warnings). Full log: .claude/logs/gradle-last.log
 
 ## Done this session
-- Repo from the Minecraft Mods Template; Heartwrought's Stonecutter + Architectury build, one node `1.21.1` (D1).
-- `core/`: `SnowMath`, `IceMath` + `PoissonSnowCheck` (7) and `FreezeOrderCheck` (5), all green (D2).
-- Plan written as D3-D6 in `DECISIONS.md`.
+- In-order snow layers, user-approved (`core/SnowMath.layers`, D8). Config + generated `CONFIG_REFERENCE.md` (D6).
+- Weather log, chunk marks, updater: catch-up on load + timed rotation + section sends (`common/.../snow/`, D9, D10).
+- Mixins: vanilla snow off, SS pile melt off, grass lives under snow (`common/.../mixin/`, D10, D11).
+- Perf run `gb :neoforge:1.21.1:runServerPerf` (`neoforge/src/perf/`, D12); numbers in `PROGRESS.md`.
+- First GameTest `SnowGameTests` (`neoforge/.../SnowGameTests.java`, template `data/winterexpansions/structure/empty.nbt`).
+- Proof (dump numbers, screenshot paths): `PROGRESS.md` "Phase 2".
 
 ## Next up
-1. (done: vanilla rate javap-checked; Serene Seasons deps + `compat/SereneSeasonsCompat`.)
-2. Weather log (SavedData per dimension), chunk mark (NeoForge attachment), config (Gson), snow updater + catch-up on load.
-3. Dev-only perf test mod (file-driven, no input) that times ours against vanilla + Serene Seasons melt + SRM in one run.
+1. Ice (D4): start from `core/.../IceMath.java` and D4 in `DECISIONS.md`; the updater pattern is `snow/SnowUpdater.java`.
+2. Later, compat: SRM's `WorldTickHandler.tick` replacement, Fabric wiring (`fabric/.../WinterExpansionsFabric.java`).
 
 ## Traps & decisions
+- JDK: `gradle/gradle-daemon-jvm.properties` pins 21 (shell JAVA_HOME is 17).
+- Eyes `game_restart` fails (no JAVA_HOME in its shell): `game_stop`, `gb build`, `game_launch fresh:false`.
+- Eyes `game_launch` sets noon + doDaylightCycle off: moves then freezes the SS season. Never `/time set` in seasons runs.
+- Season sprint recipe and run-eyes config edits: `docs/DEVELOPMENT.md` (edit configs only with the game stopped).
+- Perf run: check `powercfg /getactivescheme` first; Kiwi/SRM threads keep the JVM alive, harness exits 5 s after stop.
+- GameTest server with zero tests hangs after "No test functions were given!": keep at least one test.
+- Our snow costs ~1.3-2x what it replaces, inside its 500 us budget (KNOWN_ISSUES); temperature caching untried.
 - gb cds to `$CLAUDE_PROJECT_DIR`: from a session rooted elsewhere run `CLAUDE_PROJECT_DIR=<repo> bash .claude/bin/gb`.
-- `SeasonHooks` is in Serene Seasons' internal package `sereneseasons.season`: touch it only from the compat class.
-- Packperf is shared with a perf session: never launch there or touch its `instance\` while a Minecraft JVM runs.
+- `SeasonHooks` (`sereneseasons.season`) only from `compat/SereneSeasonsCompat`.
+- Packperf is shared: never launch there or touch its `instance\` while a Minecraft JVM runs.
 - Keep Stonecutter's active version `1.21.1` when committing.
-- Eyes & Hands: skill `.claude/skills/eyes-and-hands`; run dir `neoforge/versions/1.21.1/run-eyes`. From a session rooted
-  elsewhere export `.mcp.json`'s eyes env + `CLAUDE_PROJECT_DIR`, then `python eyesandhands/mcp/eyes_mcp.py call <tool>`.
+- D5 check when it starts: does Voxy bake one cube per block (thin snow as full cubes)? Roxy classes take no mixins.
 
 ## Open questions for Carson
 (none)
