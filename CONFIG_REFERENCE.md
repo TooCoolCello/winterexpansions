@@ -22,3 +22,4 @@ File: `config/winterexpansions.json` (comments allowed). Read when the server st
 | `iceStageWidth` | `1.0` | Frost depth, in blocks, from the ice edge to medium ice and again to solid ice. |
 | `tickBudgetMicros` | `500` | Server time per tick per dimension for updating loaded chunks, in microseconds. |
 | `chunkIntervalTicks` | `100` | A loaded chunk is brought up to date at most once per this many ticks. |
+| `farSnow` | `true` | Client only: snow and ice on far LoDs (Voxy), worked out from the server's weather. False leaves far terrain as the LoD mod stored it. |

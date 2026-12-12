@@ -76,6 +76,10 @@ normal field of view (a narrow `fov` shows finer levels than a player sees). Our
 command out of season while the player is near; tp away after building a test. Voxy is all rights reserved: its jar stays
 in `run-lod/mods` (gitignored), never in the repo or the mod.
 
+The repeatable check: `bash tools/qa/lodcheck.sh` starts the rig on `lod_test`, makes it snow fast (early winter, rain,
+`randomTickSpeed 1000`), waits up to `LODCHECK_SECONDS` (600) for a far snow pass that changes columns, prints PASS or
+FAIL with the pass's log line, and quits the game in every case. Log in `build/qa/`.
+
 ## Art checks
 
 - The carson-toolkit hooks run texlint on every PNG written under `textures/` and `modelshot check` on every model.

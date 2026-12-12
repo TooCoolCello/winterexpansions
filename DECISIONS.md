@@ -216,3 +216,33 @@ Cost, measured in the LoD rig (D17, power plan normal): 13.7 s of one low-priori
 distance (65,853 stacks visited, 419 of them stored: 428,800 columns, 1,675 sections written). Most of it is asking for
 stacks Voxy never stored. The pace is fixed (`PASS_MILLIS`); tie it to sync changes or remember empty stacks if it shows.
 Wired on NeoForge only; Fabric waits with the rest of the Fabric LoD wiring.
+
+### D20 — Voxy far snow: passes on change, empty stacks remembered, merged writes; sync tagged by dimension; Fabric client
+Supersedes D19's fixed 5-minute pace and its full rewrite of each section. Five changes, all measured in the LoD rig (D17).
+
+When: a pass starts on the client tick when the sync (`SnowSync.changedSince`) differs from the last pass's (another
+dimension, salt or year; other snow totals; or a quarter day of ticks more, for frost), or when the player has moved a
+quarter of Voxy's radius, and never sooner than 60 s after the last one or while one runs. A sync from another dimension
+than the player's level starts nothing: the sync now carries its dimension (first field of the payload).
+
+Cost: each engine keeps the stacks it found empty with the pass number; they are skipped for 16 passes, and dropped
+from the set when the client loads them. Section buffers are kept between stacks. LoD rig, Bitsum Highest Performance
+plan: the first pass after a join 13.5 s (65,853 stacks), each later one 2.2-2.4 s (460 read, 65,393 skipped).
+
+Race: Voxy's importer can write a section between our read and our write, and `insertUpdate` writes the whole section.
+A pass now records only the voxels it changes (where, old, new), reads each changed section again just before the
+write and puts a voxel back only where the fresh copy still holds our old value; others are counted as left to newer
+data. A chunk landing between that re-read and Voxy's write still loses to us until the next pass: rare, and it heals.
+
+Not done: rebuilding Voxy's coarse levels for the whole world once. `insertUpdate` climbs to a coarser level only when
+the finer one changed, so a re-insert of unchanged data stops at level 0; a forced rebuild needs a private method.
+Coarse levels therefore follow only the sections a pass changes (as before), which is every snowy one.
+
+Switch: `farSnow` (client config, default on). Fabric: thin and medium ice registered, the sync payload type
+registered, and a client entrypoint (translucent layer for both ice blocks, the sync receiver, `VoxyCompat.clientTick`).
+The Fabric server half (logging weather, sending the sync, snow updates) is not wired yet.
+
+Check: `tools/qa/lodcheck.sh` starts the rig on `lod_test`, starts a new snow year (late summer, then early autumn: the
+year's totals go to zero) and passes when a far snow pass changes columns. Snowing instead proved nothing once the
+save's far snow was at full depth: ten passes changed 0 columns, correctly. First green run: the pass after the new year
+changed 428,800 columns and wrote 1,675 sections in 2.5 s (D19's full pass: 13.8 s for the same work).

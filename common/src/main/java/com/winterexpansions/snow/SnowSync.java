@@ -18,19 +18,22 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * What a client needs to work out the snow and ice of chunks it only sees as far LoDs (D5, D16): the column hash salt,
- * the dimension's weather log for this year and the last, and the server's config. With these the client computes, per
+ * the dimension's weather log for this year and the last, and the server's config, tagged with the dimension (a sync
+ * for the old dimension must not paint the new one while the new sync is on its way). With these the client computes, per
  * column, what the server gives a chunk that loads now for the first time: this year's snow (D9 carry-over from older
  * years is not included) and the ice stage. Sent to each player on joining or changing dimension, and to everyone in a
  * dimension once a minute.
  *
  * <p>Temperatures come from the client's own Serene Seasons (its season config is not synced; KNOWN_ISSUES).
  */
-public record SnowSync(long salt, int year, SnowMark.Totals now, @Nullable SnowMark.Totals last, SnowConfig cfg)
+public record SnowSync(ResourceLocation dimension, long salt, int year, SnowMark.Totals now, @Nullable SnowMark.Totals last, SnowConfig cfg)
     implements CustomPacketPayload {
     public static final Type<SnowSync> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(WinterExpansions.MOD_ID, "snow_sync"));
     public static final StreamCodec<FriendlyByteBuf, SnowSync> CODEC = CustomPacketPayload.codec(SnowSync::write, SnowSync::read);
     private static final Gson GSON = new Gson();
     private static final int PERIOD_TICKS = 1200;
+    /** Frost moves about a quarter block a day (SnowConfig#iceFreezeRate): a quarter day of ticks can move an ice edge. */
+    private static final double ICE_TICKS = 6000;
     /** Server thread only: the dimension each player last got a sync for. */
     private static final Map<ServerPlayer, ServerLevel> SENT = new WeakHashMap<>();
 
@@ -40,7 +43,7 @@ public record SnowSync(long salt, int year, SnowMark.Totals now, @Nullable SnowM
     public static SnowSync of(ServerLevel level) {
         WeatherLog log = WeatherLog.of(level);
         SnowMark.Totals last = log.totals(log.year - 1);
-        return new SnowSync(SnowUpdater.salt(level), log.year, log.now.copy(), last == null ? null : last.copy(),
+        return new SnowSync(level.dimension().location(), SnowUpdater.salt(level), log.year, log.now.copy(), last == null ? null : last.copy(),
             WinterExpansions.config());
     }
 
@@ -54,6 +57,22 @@ public record SnowSync(long salt, int year, SnowMark.Totals now, @Nullable SnowM
             p.connection.send(new ClientboundCustomPayloadPacket(sync));
             SENT.put(p, level);
         }
+    }
+
+    /**
+     * Whether far snow or ice worked out from this sync may differ from {@code before}'s: another dimension, world or
+     * year, new snowfall or melt, or a quarter day for the ice. The server's config is not compared (it rarely changes
+     * mid-game; the next snowfall picks a change up).
+     */
+    public boolean changedSince(@Nullable SnowSync before) {
+        return before == null || !dimension.equals(before.dimension) || salt != before.salt || year != before.year
+            || !now.sameSnow(before.now) || ticks(now) - ticks(before.now) >= ICE_TICKS;
+    }
+
+    private static double ticks(SnowMark.Totals t) {
+        double sum = 0;
+        for (double d : t.ticks()) sum += d;
+        return sum;
     }
 
     @Override
@@ -96,6 +115,7 @@ public record SnowSync(long salt, int year, SnowMark.Totals now, @Nullable SnowM
     }
 
     private void write(FriendlyByteBuf buf) {
+        buf.writeResourceLocation(dimension);
         buf.writeLong(salt);
         buf.writeVarInt(year);
         writeTotals(buf, now);
@@ -105,11 +125,12 @@ public record SnowSync(long salt, int year, SnowMark.Totals now, @Nullable SnowM
     }
 
     private static SnowSync read(FriendlyByteBuf buf) {
+        ResourceLocation dimension = buf.readResourceLocation();
         long salt = buf.readLong();
         int year = buf.readVarInt();
         SnowMark.Totals now = readTotals(buf);
         SnowMark.Totals last = buf.readBoolean() ? readTotals(buf) : null;
-        return new SnowSync(salt, year, now, last, GSON.fromJson(buf.readUtf(), SnowConfig.class).sanitized());
+        return new SnowSync(dimension, salt, year, now, last, GSON.fromJson(buf.readUtf(), SnowConfig.class).sanitized());
     }
 
     private static void writeTotals(FriendlyByteBuf buf, SnowMark.Totals t) {

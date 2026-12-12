@@ -68,6 +68,9 @@ public final class SnowConfig {
     @Doc("A loaded chunk is brought up to date at most once per this many ticks.")
     public int chunkIntervalTicks = 100;
 
+    @Doc("Client only: snow and ice on far LoDs (Voxy), worked out from the server's weather. False leaves far terrain as the LoD mod stored it.")
+    public boolean farSnow = true;
+
     /** Clamps values a hand edit could break. */
     public SnowConfig sanitized() {
         maxLayers = Math.clamp(maxLayers, 1, 8);

@@ -93,3 +93,8 @@ Read by grep or from the bottom, never whole.
   its stored far sections every 5 min. LoD rig: one pass changed 428,800 columns in 13.8 s, far land went grass to white
   (`neoforge/versions/1.21.1/run-lod/eyes/shots/voxy_far_snow.png`). Fixed two GameTest flakes from random placement across a
   chunk edge: `clientsyncpredictsnewchunks` updated only the chunks along z=1, `snowlandsstaysdugandmelts` required one chunk.
+- LoD snow, D20: Voxy far snow passes start when the sync changes or the player moves (60 s apart at least), skip stacks
+  found empty (16 passes), reuse buffers, and merge their writes with what Voxy stored since the read. Sync tagged with its
+  dimension; `farSnow` client switch; Fabric client wiring (ice blocks, sync payload, render layer, Voxy tick). New
+  `tools/qa/lodcheck.sh`: PASS, 428,800 columns and 1,675 sections in 2.5 s (was 13.8 s); later passes 2.2-2.4 s.
+  Not done: a one-off rebuild of Voxy's coarse levels (needs a private Voxy method). Gate green (build, 5 GameTests).

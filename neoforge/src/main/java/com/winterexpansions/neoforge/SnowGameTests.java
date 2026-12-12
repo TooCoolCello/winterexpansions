@@ -188,6 +188,12 @@ public final class SnowGameTests {
             FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
             SnowSync.CODEC.encode(buf, SnowSync.of(level));
             SnowSync sync = SnowSync.CODEC.decode(buf);
+            helper.assertTrue(sync.dimension().equals(level.dimension().location()), "the sync carries its dimension");
+            helper.assertFalse(sync.changedSince(SnowSync.of(level)), "a sync of the same weather changes nothing (D20)");
+            helper.assertTrue(sync.changedSince(null), "the first sync always counts as a change");
+            log.now().snow()[MID_WINTER] += 0.5;
+            helper.assertTrue(SnowSync.of(level).changedSince(sync), "new snowfall counts as a change");
+            log.now().snow()[MID_WINTER] -= 0.5;
             double[] temps = new double[12];
             Set<Integer> seen = new HashSet<>();
             for (int x = 0; x <= 11; x++)

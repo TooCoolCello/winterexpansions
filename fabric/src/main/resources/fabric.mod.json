@@ -9,6 +9,9 @@
   "entrypoints": {
     "main": [
       "com.winterexpansions.fabric.WinterExpansionsFabric"
+    ],
+    "client": [
+      "com.winterexpansions.fabric.WinterExpansionsFabricClient"
     ]
   },
   "depends": {
