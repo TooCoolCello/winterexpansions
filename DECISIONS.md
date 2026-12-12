@@ -171,3 +171,20 @@ compiled against, copied or shipped: its write path (`VoxelizedSection`, `WorldV
 `WorldUpdater.insertUpdate`) rebuilds the coarser levels, as D5 needs. Proof: GameTest `clientsyncpredictsnewchunks` sends the
 payload through its codec and checks the client's numbers against the server's blocks on 36 columns (open ground, under
 leaves, the leaves, ponds 1 to 4 deep) under moderate snow, at least 3 different layer counts.
+
+### D17 — A production NeoForge client for the far LoD checks (dev only)
+Voxy runs on NeoForge through Roxy, which needs Sodium and Forgified Fabric API. FFAPI mixes into Minecraft by its
+production lambda names and local variables, so it cannot run in a Loom dev client (tried: missing `lambda$static$0`, then
+with `-Dmixin.env.ignoreRequired=true` a `VerifyError` in `ModelBakery`). So the LoD checks use a production client:
+`gb :neoforge:1.21.1:lodClientMods` fills `neoforge/versions/1.21.1/run-lod/mods` (gitignored) with this mod's jar, the
+Eyes & Hands bridge as a jar, Serene Seasons, GlitchCore and Sodium, FFAPI, Roxy and Voxy from Modrinth Maven (ids in
+`versions/1.21.1/gradle.properties`, a configuration of their own, never a dependency of the mod). `tools/lodclient.py`
+starts NeoForge 21.1.263 from ATLauncher's libraries with the arguments of a real ATLauncher launch (the packperf rig's copy,
+read only; the shared packperf instance is never touched), its own game dir, 6 GB, an offline player and the Eyes & Hands
+properties; Eyes & Hands starts it through `EYES_LAUNCH`. The bridge refuses a production game unless the JVM also has
+`-Deyesandhands.production=true`; the release jar still cannot name it (`verifyNoEyes`).
+What the rig showed at once (before any adapter code): Voxy builds its coarser levels by keeping, of each 2x2x2, the voxel
+with the highest light-block value (ties to the top). Snow layers 1 to 7 block no light (0), grass blocks 15, so where thin
+snow shares a coarse voxel with the ground under it, the ground wins: from about 1 km a flat field of 1 to 7 layers shows
+grass where the snow sits at an odd height, and farther out at every height. 8 layers and snow blocks stay. Voxy gives leaves
+15 for the same reason. Brought to the user before changing D5 (screenshots: run-lod, `voxy_mip_evidence.png`).

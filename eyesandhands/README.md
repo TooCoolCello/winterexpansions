@@ -11,7 +11,8 @@ It never ships. Two parts:
 ## Safety
 
 - The bridge starts only when all of these hold: a client, not a production game (`FMLEnvironment.production`), and
-  the JVM has `-Deyesandhands.enabled=true`.
+  the JVM has `-Deyesandhands.enabled=true`. A production game also needs `-Deyesandhands.production=true` (the
+  far LoD client, `tools/lodclient.py`: Voxy runs only in a production NeoForge game).
 - It binds to `127.0.0.1`. Every request needs the `X-Eyes-Token` header and a `Host` of `127.0.0.1` or `localhost`.
   The token is new on every start and is written to `<game dir>/eyesandhands.json` with the port and the pid; the file
   is removed when the game closes.

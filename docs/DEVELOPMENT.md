@@ -61,6 +61,21 @@ vanilla precipitation, Serene Seasons' melt and Snow Real Magic in the same tick
 chunk, writes `neoforge/versions/1.21.1/run-perf/perf-results.txt` (microseconds per tick) and halts. Nothing touches the
 keyboard or mouse. Compare numbers within one run only (they swing 1.5-2x between runs).
 
+## Far LoD client (dev only, D17)
+
+Voxy needs a production NeoForge client (Roxy needs FFAPI, which cannot run under Loom). Through Eyes & Hands:
+
+```
+EYES_GAME_DIR=neoforge/versions/1.21.1/run-lod EYES_LAUNCH="python -I tools/lodclient.py"   python eyesandhands/mcp/eyes_mcp.py call game_launch '{"world":"lod_test","wait_s":360}'
+```
+
+Use the same two variables on every later `call` (`command`, `screenshot`, `game_stop`). `tools/lodclient.py` runs
+`gb :neoforge:1.21.1:lodClientMods` first (it fills `run-lod/mods`), then starts the game from ATLauncher's NeoForge
+21.1.263 libraries. Its test world is superflat. Voxy picks its level of detail by size on screen: judge far snow at the
+normal field of view (a narrow `fov` shows finer levels than a player sees). Our snow updater clears snow placed by
+command out of season while the player is near; tp away after building a test. Voxy is all rights reserved: its jar stays
+in `run-lod/mods` (gitignored), never in the repo or the mod.
+
 ## Art checks
 
 - The carson-toolkit hooks run texlint on every PNG written under `textures/` and `modelshot check` on every model.

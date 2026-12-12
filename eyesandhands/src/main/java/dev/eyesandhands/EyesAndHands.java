@@ -29,7 +29,8 @@ public final class EyesAndHands {
     static final Logger LOG = LoggerFactory.getLogger(ID);
 
     public EyesAndHands(IEventBus modBus) {
-        if (FMLEnvironment.production) {
+        // a production client only with a second flag: the far LoD checks run Voxy, which needs one (winterexpansions D17)
+        if (FMLEnvironment.production && !Boolean.getBoolean("eyesandhands.production")) {
             LOG.error("[eyes] Eyes & Hands is a development tool and does not run in a production game. Remove it.");
             return;
         }

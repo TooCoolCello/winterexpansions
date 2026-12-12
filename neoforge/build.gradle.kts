@@ -113,6 +113,27 @@ loom {
     }
 }
 
+// ---- LoD client (dev only, D17; NeoForge only) ------------------------------------------------------------------------
+// Voxy runs on NeoForge through Roxy, which needs Sodium and Forgified Fabric API, and FFAPI mixes into Minecraft by its
+// production lambda names: it cannot run in a Loom dev client. lodClientMods fills run-lod/mods with this mod's jar, the
+// Eyes & Hands bridge as a jar, Serene Seasons, GlitchCore and the LoD mods from Modrinth Maven; tools/lodclient.py starts
+// a production NeoForge client on that folder. Voxy is all rights reserved: never in the repo, the jar or a dependency.
+val lodMods = configurations.create("lodMods") { isCanBeConsumed = false; isTransitive = false }
+dependencies {
+    lodMods("maven.modrinth:serene-seasons:${prop("serene_seasons_neoforge")}")
+    lodMods("maven.modrinth:glitchcore:${prop("glitchcore_neoforge")}")
+    for (id in listOf("sodium_neoforge", "ffapi_neoforge", "roxy_neoforge", "voxy_fabric")) lodMods("maven.modrinth:${prop(id)}")
+}
+val eyesJar = tasks.register<Jar>("eyesJar") {
+    from(eyes.output)
+    archiveBaseName.set("eyesandhands")
+    destinationDirectory.set(layout.buildDirectory.dir("lodlibs"))
+}
+tasks.register<Sync>("lodClientMods") {
+    from(lodMods, tasks.jar, eyesJar)
+    into(file("run-lod/mods"))
+}
+
 // ---- Perf run (dev only, neoforge/src/perf; NeoForge only) ------------------------------------------------------------
 // runServerPerf: a dedicated server with no players that times our snow against vanilla precipitation, Serene Seasons'
 // melt and Snow Real Magic in one run, driven by neoforge/src/perf/scenario.json. It writes run-perf/perf-results.txt

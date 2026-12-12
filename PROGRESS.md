@@ -85,3 +85,6 @@ Read by grep or from the bottom, never whole.
 - D16: `SnowSync` payload (server to client, NeoForge) and the client column maths; `SnowUpdater.layers`/`drift`/`cold` and
   `LakeIce.frost(before, ...)` shared with the server. GameTest `clientsyncpredictsnewchunks`. `gb test` OK,
   `:neoforge:1.21.1:runGameTestServer` 5/5 passed. Nothing a player sees yet: the Voxy adapter (D17) uses it.
+- D17: the LoD test client (`lodClientMods`, `tools/lodclient.py`, bridge flag `eyesandhands.production`). Voxy, Roxy and
+  this mod load in it; Eyes & Hands drives it unfocused. Found: Voxy's coarse levels drop snow layers 1 to 7 (grass wins the
+  mip); waits on the user's A/B before D5 changes.

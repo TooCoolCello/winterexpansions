@@ -10,6 +10,7 @@ runs/
 run-gametest/
 run-eyes/
 run-perf/
+run-lod/
 # IDE
 .idea/
 *.iml
