@@ -11,14 +11,10 @@ OK: `gb test :neoforge:1.21.1:runGameTestServer` (25s, 0 warnings). `gb build` O
 ## Done this session
 - D21 (`common/.../compat/DistantHorizonsCompat.java`, new `compat/FarPass.java` shared with `VoxyCompat`): DH far
   snow via DH internals, save listener for new sections, stale check on block/biome pairs.
-- Rig: `-Plod=dh` (`tools/lodclient.py`, `neoforge/build.gradle.kts`), `LOD=dh bash tools/qa/lodcheck.sh` (passes only
-  on sections written). PASS: 63.3 M columns, 16,320 sections in 381 s. Shot:
-  `neoforge/versions/1.21.1/run-lod/eyes/shots/dh_far_snow.png`.
+- Rig: `-Plod=dh` (`tools/lodclient.py`), `LOD=dh bash tools/qa/lodcheck.sh` (passes only on sections written).
 - D22: DH full pass 381 s to 82.6 s (layout stops over the highest solid block; writes overlap reads, 4 queued).
   JFR on the live game: `jcmd <pid> JFR.start settings=profile duration=150s filename=...` (JDK 25 bin).
-- Cost, measured in one run (vsync off, superflat): FPS 236 idle, 235 during a pass. Game CPU 1.8 cores idle,
-  4.35 during the 31 s winter pass. After the join pass, one "new data" pass re-read all 12,490 sections
-  (27.6 s, 0 changed): our own writes fed back through DH's save listener.
+- Cost, one run (vsync off, superflat): FPS 236 idle, 235 in a pass; game CPU 1.8 cores idle, 4.35 in a pass.
 - D23: the listener skips one save per section our write has queued (`ours` in `DistantHorizonsCompat`). Rig: join
   pass wrote 7,776 sections, no new-data pass after it.
 
