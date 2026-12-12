@@ -123,3 +123,6 @@ Read by grep or from the bottom, never whole.
   sub-season's draw; >1-layer neighbour steps 0.3% (cap 4) / 1.6% (cap 8), was 31-58%. Tests
   `blanketStepsOneLayerAtATime`, `aWholeWinterLeavesLittleBareGround` (caught a shared-draw version leaving e^-1 bare).
   Cost 380 vs 185 ns/column (same-run A/B).
+- 2026-12-12 Snow line (D28): depth cap by height (valleyLayers 2 to y 72, maxLayers 8 from y 168, dithered by
+  the D27 field), melt share by warmth (0.1-1). `maxLayers` default 4 to 8, new `valleyLayers`. Tests
+  `snowLineRisesFromValleyToPeak`, `meltIsSlowNearTheSnowLine`; GameTests use each spot's cap; sync variety check 3 to 2.

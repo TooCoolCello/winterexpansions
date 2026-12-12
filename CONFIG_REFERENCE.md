@@ -10,7 +10,8 @@ File: `config/winterexpansions.json` (comments allowed). Read when the server st
 | `replaceSereneSeasonsMelt` | `true` | Stop Serene Seasons' random snow melt (RandomUpdateHandler.meltInChunk), and its ice melt on lake ice this mod froze. |
 | `rateScale` | `0.1` | Snowfall speed against vanilla's 1 layer per 4096 snowing ticks per column (at randomTickSpeed 3). 0.1 = snow builds over a whole winter. |
 | `meltScale` | `1.0` | Melt speed against Serene Seasons' melt_percent x melt_rolls of the sub-season. |
-| `maxLayers` | `4` | Most snow layers on open ground (1-8). |
+| `maxLayers` | `8` | Most snow layers on open ground on peaks, from y 168 up (1-8). Between y 72 and 168 it rises evenly from valleyLayers. |
+| `valleyLayers` | `2` | Most snow layers on open ground in valleys, up to y 72 (1 to maxLayers). |
 | `canopyMaxLayers` | `1` | Most snow layers on top of leaves (0-8). |
 | `underTreeFactor` | `0.35` | Snowfall on the ground under leaves, as a share of open ground. |
 | `driftStrength` | `0.5` | How much drifts change snowfall: each column gets 1 +- this (0 = flat). |

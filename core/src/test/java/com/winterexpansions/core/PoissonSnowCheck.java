@@ -132,6 +132,36 @@ class PoissonSnowCheck {
     }
 
     @Test
+    void snowLineRisesFromValleyToPeak() {
+        // D28: valley depth low down, peak depth high up, the even mean between, never a jump of two between neighbours.
+        for (int x = 0; x < 500; x++) {
+            assertEquals(2, SnowMath.groundCap(64, SnowMath.blanketUnit(SALT, x, 0, 0, SnowMath.CAP_STREAM, SnowMath.BLANKET), 2, 8));
+            assertEquals(8, SnowMath.groundCap(200, SnowMath.blanketUnit(SALT, x, 0, 0, SnowMath.CAP_STREAM, SnowMath.BLANKET), 2, 8));
+        }
+        int mid = (SnowMath.VALLEY_Y + SnowMath.PEAK_Y) / 2;
+        long sum = 0;
+        int n = 0;
+        for (int x = 0; x < 400; x++) for (int z = 0; z < 400; z++, n++) {
+            int y = mid + (x + z) / 40; // a gentle slope
+            int here = SnowMath.groundCap(y, SnowMath.blanketUnit(SALT, x, z, 0, SnowMath.CAP_STREAM, SnowMath.BLANKET), 2, 8);
+            int east = SnowMath.groundCap(mid + (x + 1 + z) / 40, SnowMath.blanketUnit(SALT, x + 1, z, 0, SnowMath.CAP_STREAM, SnowMath.BLANKET), 2, 8);
+            assertTrue(Math.abs(here - east) <= 1, "cap jumps two at " + x + "," + z);
+            if ((x + z) / 40 == 0) sum += here;
+        }
+        long count = 0;
+        for (int x = 0; x < 400; x++) for (int z = 0; z < 400; z++) if ((x + z) / 40 == 0) count++;
+        assertEquals(2 + 6 * (mid - SnowMath.VALLEY_Y) / (double) (SnowMath.PEAK_Y - SnowMath.VALLEY_Y), (double) sum / count, 0.1);
+    }
+
+    @Test
+    void meltIsSlowNearTheSnowLine() {
+        assertEquals(0.1, SnowMath.meltShare(0.001), 1e-9);
+        assertEquals(0.5, SnowMath.meltShare(0.25), 1e-9);
+        assertEquals(1, SnowMath.meltShare(0.6), 1e-9);
+        for (double w = 0; w < 1; w += 0.01) assertTrue(SnowMath.meltShare(w + 0.01) >= SnowMath.meltShare(w));
+    }
+
+    @Test
     void driftNoiseIsSmoothAndInRange() {
         for (int x = 0; x < 200; x++) {
             double a = SnowMath.driftNoise(SALT, x, 5, 20), b = SnowMath.driftNoise(SALT, x + 1, 5, 20);

@@ -369,3 +369,22 @@ year. Far LoDs get it with no change, since they run the same `SnowMath.layers`.
 Cost: about 380 instead of 185 ns per column for a year with nine active sub-seasons (same-run A/B), so about 50 us more
 per chunk on a chunk-load catch-up.
 Checks: `blanketStepsOneLayerAtATime`, `aWholeWinterLeavesLittleBareGround`, and the D8 checks unchanged.
+
+### D28 — Snow line: depth by height, melt by warmth (the user, 2026-12-12: "Snow line"; D3, D5, D8, D14)
+Most layers on open ground now rise with height: `valleyLayers` (2) up to y 72, `maxLayers` (now the peak, 8, was 4 for
+all ground) from y 168, linear between (one layer per 16 blocks of height). A smooth field (D27's, stream 8, the same
+every year) dithers the whole number, so the mean is exact and the line where the depth steps up wanders instead of
+tracing one contour. Thin ice still holds one layer; canopy snow keeps `canopyMaxLayers`.
+Melt is graded by warmth, like lake ice's thaw (D14): a warm column gets `meltShare` = (temperature - 0.15) / 0.5 of the
+logged melt, clamped to 0.1-1. Plains at sea level in early spring (0.55) get 0.8; a forest at y 150 (0.36) 0.42; a
+taiga in mid spring (0.25) 0.2. So the low, warm ground clears in days and the snow line climbs through the spring. The
+floor of 0.1 keeps a spot just above freezing from holding snow all summer. Both numbers are constants, not config.
+Why height and not temperature for the depth: the user's words were "graded by how cold a spot is". Temperature includes
+the biome's base, which jumps at biome borders (plains 0.8 next to taiga 0.25), so a temperature-graded depth put snow
+cliffs of up to 6 layers on biome borders, undoing D27. Height changes smoothly with the terrain. The biome still counts
+through the season length (a taiga is cold for five sub-seasons, plains for three) and through the melt share, which
+only changes how fast snow goes, not how much ends up there.
+Same maths on LoDs (D5): `SnowSync.groundCap` takes the column's height, `SnowUpdater.layers` takes the temperatures and
+applies both. A saved config keeps its own `maxLayers`: a world made before this with 4 gets 2 to 4.
+`clientSyncPredictsNewChunks` now asks for two distinct counts, not three: its 12 x 3 patch sits under one smooth patch
+at 2 layers. Checks: `snowLineRisesFromValleyToPeak`, `meltIsSlowNearTheSnowLine`; the GameTests expect each spot's own cap.

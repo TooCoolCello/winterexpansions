@@ -71,7 +71,7 @@ public final class LodColumn {
         int stage = water ? sync.ice(x, z, depth(col, g, maxDepth), temps) : IceMath.NONE;
         if (stage != IceMath.NONE) col[g] = LakeIce.block(stage);
 
-        snow(col, g, sync.ground(x, z, temps, t > g, sync.groundCap(water, stage)));
+        snow(col, g, sync.ground(x, z, temps, t > g, sync.groundCap(x, z, minY + g + 1, water, stage)));
         if (t > g) snow(col, t, sync.canopy(x, z, temps));
         if (col[g].hasProperty(BlockStateProperties.SNOWY))
             col[g] = col[g].setValue(BlockStateProperties.SNOWY, g + 1 < n && col[g + 1].is(BlockTags.SNOW));

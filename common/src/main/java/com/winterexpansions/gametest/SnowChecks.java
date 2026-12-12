@@ -60,9 +60,9 @@ public final class SnowChecks {
             log.now().snow()[MID_WINTER] = 200; // lambda >= 35 even under trees at the lowest drift: always the cap
             for (LevelChunk c : chunks) WinterExpansions.marks().set(c, new SnowMark(log.year(), SnowMark.EMPTY));
             for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);
-            assertLayers(helper, open.above(), cfg.maxLayers, "open ground after winter");
+            assertLayers(helper, open.above(), cap(helper, open.above()), "open ground after winter");
             helper.assertBlockProperty(open, BlockStateProperties.SNOWY, true);
-            assertLayers(helper, tree.above(), cfg.maxLayers, "ground under leaves after winter");
+            assertLayers(helper, tree.above(), cap(helper, tree.above()), "ground under leaves after winter");
             assertLayers(helper, leaves.above(), cfg.canopyMaxLayers, "top of the leaves after winter");
 
             // a player digs a spot; more snow on full piles adds nothing there
@@ -123,8 +123,8 @@ public final class SnowChecks {
                 assertIce(helper, level, new BlockPos(d, top, 1), want);
             }
             helper.assertBlockPresent(Blocks.ICE, placed);
-            assertLayers(helper, new BlockPos(1, top + 1, 1), cfg.maxLayers, "snow on solid lake ice (D15)");
-            assertLayers(helper, placed.above(), cfg.maxLayers, "snow on placed ice (D15)");
+            assertLayers(helper, new BlockPos(1, top + 1, 1), cap(helper, new BlockPos(1, top + 1, 1)), "snow on solid lake ice (D15)");
+            assertLayers(helper, placed.above(), cap(helper, placed.above()), "snow on placed ice (D15)");
             BlockPos onIce = helper.absolutePos(placed.above()); // vanilla's own rule agrees: a neighbour update keeps it
             helper.assertTrue(level.getBlockState(onIce).canSurvive(level, onIce), "snow on ice must survive (SnowOnIceMixin)");
 
@@ -203,12 +203,14 @@ public final class SnowChecks {
                     boolean water = z == 1 && x >= 1 && x <= 4, under = x >= 8 && x <= 10;
                     int stage = sync.ice(ground.getX(), ground.getZ(), water ? x : 0, temps);
                     if (water) assertIce(helper, level, new BlockPos(x, floor, z), stage);
-                    int layers = sync.ground(ground.getX(), ground.getZ(), temps, under, sync.groundCap(water, stage));
+                    int layers = sync.ground(ground.getX(), ground.getZ(), temps, under, sync.groundCap(ground.getX(), ground.getZ(), ground.getY(), water, stage));
                     assertSnow(helper, new BlockPos(x, floor + 1, z), layers, "ground");
                     seen.add(layers);
                     if (under) assertSnow(helper, new BlockPos(x, leaves + 1, z), sync.canopy(ground.getX(), ground.getZ(), temps), "leaves");
                 }
-            helper.assertTrue(seen.size() >= 3, "layer counts too uniform to prove anything: " + seen);
+            // The blanket is smooth over 8 blocks (D27) and low ground holds 2 layers (D28): two counts is what a
+            // 12 x 3 patch can show.
+            helper.assertTrue(seen.size() >= 2, "layer counts too uniform to prove anything: " + seen);
             for (int x = 0; x <= 11; x++)
                 for (int z = 0; z <= 2; z++) lodColumnMatches(helper, sync, x, z, floor, leaves);
         } finally {
@@ -280,7 +282,6 @@ public final class SnowChecks {
      */
     public static void srmCoversPlantsAndFences(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        int layers = WinterExpansions.config().maxLayers;
         BlockPos plant = new BlockPos(0, 2, 1), fence = new BlockPos(2, 2, 1), slab = new BlockPos(4, 2, 1); // template is 5 wide
         BlockState[] raw = {Blocks.SHORT_GRASS.defaultBlockState(), Blocks.OAK_FENCE.defaultBlockState(), Blocks.OAK_SLAB.defaultBlockState()};
         BlockPos[] spots = {plant, fence, slab};
@@ -310,7 +311,7 @@ public final class SnowChecks {
                 helper.succeed();
                 return;
             }
-            for (BlockPos p : spots) assertSrm(helper, p, layers);
+            for (BlockPos p : spots) assertSrm(helper, p, cap(helper, p == plant ? p : p.above()));
             helper.assertBlockProperty(plant.below(), BlockStateProperties.SNOWY, true);
 
             SnowSync sync = SnowSync.of(level);
@@ -321,7 +322,7 @@ public final class SnowChecks {
                 for (int y = 0; y < col.length; y++) col[y] = level.getBlockState(base.above(y));
                 LodColumn.update(sync, base.getX(), base.getZ(), col, base.getY(),
                     y -> level.getNoiseBiome(base.getX() >> 2, y >> 2, base.getZ() >> 2), temps);
-                int at = p == plant ? p.getY() : p.getY() + 1;
+                int at = p == plant ? p.getY() : p.getY() + 1, layers = cap(helper, p.atY(at));
                 if (!col[at].is(Blocks.SNOW) || col[at].getValue(SnowLayerBlock.LAYERS) != layers)
                     helper.fail("far LoD gives " + col[at] + ", want " + layers + " vanilla snow layers", p.atY(at));
             }
@@ -341,7 +342,7 @@ public final class SnowChecks {
             if (!done) restore(log, saved, chunks);
         }
         helper.succeedWhen(() -> {
-            for (BlockPos p : spots) assertSrm(helper, p, layers);
+            for (BlockPos p : spots) assertSrm(helper, p, cap(helper, p == plant ? p : p.above()));
         });
     }
 
@@ -376,6 +377,12 @@ public final class SnowChecks {
         Arrays.fill(t.snow(), 0);
         Arrays.fill(t.melt(), 0);
         Arrays.fill(t.ticks(), 0);
+    }
+
+    /** The snow line's most layers for snow at {@code pos} (D28). */
+    private static int cap(GameTestHelper helper, BlockPos pos) {
+        BlockPos a = helper.absolutePos(pos);
+        return SnowUpdater.groundCap(SnowUpdater.salt(helper.getLevel()), a.getX(), a.getZ(), a.getY(), WinterExpansions.config());
     }
 
     private static void assertLayers(GameTestHelper helper, BlockPos pos, int layers, String where) {

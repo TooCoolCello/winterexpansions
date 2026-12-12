@@ -32,8 +32,11 @@ public final class SnowConfig {
     @Doc("Melt speed against Serene Seasons' melt_percent x melt_rolls of the sub-season.")
     public double meltScale = 1.0;
 
-    @Doc("Most snow layers on open ground (1-8).")
-    public int maxLayers = 4;
+    @Doc("Most snow layers on open ground on peaks, from y 168 up (1-8). Between y 72 and 168 it rises evenly from valleyLayers.")
+    public int maxLayers = 8;
+
+    @Doc("Most snow layers on open ground in valleys, up to y 72 (1 to maxLayers).")
+    public int valleyLayers = 2;
 
     @Doc("Most snow layers on top of leaves (0-8).")
     public int canopyMaxLayers = 1;
@@ -74,6 +77,7 @@ public final class SnowConfig {
     /** Clamps values a hand edit could break. */
     public SnowConfig sanitized() {
         maxLayers = Math.clamp(maxLayers, 1, 8);
+        valleyLayers = Math.clamp(valleyLayers, 1, maxLayers);
         canopyMaxLayers = Math.clamp(canopyMaxLayers, 0, 8);
         rateScale = Math.max(0, rateScale);
         meltScale = Math.max(0, meltScale);

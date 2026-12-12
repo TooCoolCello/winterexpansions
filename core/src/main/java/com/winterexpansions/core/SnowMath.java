@@ -84,6 +84,32 @@ public final class SnowMath {
         return n;
     }
 
+    /** The snow line (D28): ground at or below this height holds the valley depth... */
+    public static final int VALLEY_Y = 72;
+    /** ...and at or above this one the peak depth, rising evenly between. */
+    public static final int PEAK_Y = 168;
+    /** Stream of the smooth field that dithers the depth steps of the snow line. */
+    public static final int CAP_STREAM = 8;
+
+    /**
+     * Most layers ground at height {@code y} holds (D28): {@code valley} up to {@link #VALLEY_Y}, {@code peak} from
+     * {@link #PEAK_Y}, linear between. {@code u} (in [0, 1), smooth from column to column) picks the whole number, so the
+     * mean is exact and the line where the depth steps up wanders instead of following one contour.
+     */
+    public static int groundCap(int y, double u, int valley, int peak) {
+        double c = valley + (peak - valley) * Math.clamp((y - VALLEY_Y) / (double) (PEAK_Y - VALLEY_Y), 0.0, 1.0);
+        return Math.min(peak, (int) (c + u));
+    }
+
+    /**
+     * Share of the logged melt a warm column gets, by how far its temperature is above snowing (D28): slow just above
+     * it, full from 0.5 above. Like lake ice's thaw (D14). The floor keeps a spot near the line from holding snow all
+     * summer. ponytail: fixed numbers; make them config if packs ask.
+     */
+    public static double meltShare(double warmth) {
+        return Math.clamp(warmth / 0.5, 0.1, 1.0);
+    }
+
     /** Lattice spacing in blocks of the snow and melt draws (D27). */
     public static final double BLANKET = 8; // ponytail: fixed; measured: >1-layer steps 0.3% at cap 4, 1.6% at cap 8
 
@@ -92,7 +118,7 @@ public final class SnowMath {
      * blocks apart, bilinear with smoothstep weights and rescaled so every column is standard normal again, through the
      * normal CDF. Each column alone still draws uniformly, so the mean snow stays vanilla's.
      */
-    static double blanketUnit(long salt, int x, int z, int year, int stream, double spacing) {
+    public static double blanketUnit(long salt, int x, int z, int year, int stream, double spacing) {
         double fx = x / spacing, fz = z / spacing;
         int x0 = (int) Math.floor(fx), z0 = (int) Math.floor(fz);
         double tx = smooth(fx - x0), tz = smooth(fz - z0);

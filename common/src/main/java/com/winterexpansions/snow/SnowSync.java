@@ -89,10 +89,11 @@ public record SnowSync(ResourceLocation dimension, long salt, int year, SnowMark
         return LakeIce.stage(salt, x, z, depth, LakeIce.frost(last, now, temps, cfg), cfg);
     }
 
-    /** The most snow layers the ground can take: none on open water, one on thin ice. */
-    public int groundCap(boolean water, int iceStage) {
-        if (!water) return cfg.maxLayers;
-        return iceStage == IceMath.NONE ? 0 : iceStage == IceMath.THIN ? Math.min(1, cfg.maxLayers) : cfg.maxLayers;
+    /** The most snow layers the ground at {@code y} can take: the snow line's (D28), none on open water, one on thin ice. */
+    public int groundCap(int x, int z, int y, boolean water, int iceStage) {
+        int cap = SnowUpdater.groundCap(salt, x, z, y, cfg);
+        if (!water) return cap;
+        return iceStage == IceMath.NONE ? 0 : iceStage == IceMath.THIN ? Math.min(1, cap) : cap;
     }
 
     /** Snow layers on the ground of a column; {@code underLeaves} when leaves are above it. */
@@ -108,10 +109,8 @@ public record SnowSync(ResourceLocation dimension, long salt, int year, SnowMark
 
     private int layers(int x, int z, double[] temps, double factor, int cap) {
         if (cap <= 0) return 0;
-        boolean[] cold = new boolean[12];
-        for (int i = 0; i < 12; i++) cold[i] = SnowUpdater.cold(temps[i]);
-        // ponytail: three small arrays per call; reuse scratch per worker if a LoD pass ever profiles hot here
-        return SnowUpdater.layers(salt, x, z, year, cold, now, factor, cap, new double[12], new double[12]);
+        // ponytail: two small arrays per call; reuse scratch per worker if a LoD pass ever profiles hot here
+        return SnowUpdater.layers(salt, x, z, year, temps, now, factor, cap, new double[12], new double[12]);
     }
 
     private void write(FriendlyByteBuf buf) {

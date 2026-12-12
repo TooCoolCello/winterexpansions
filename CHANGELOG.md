@@ -11,8 +11,11 @@ changes do not go here (they go in `PROGRESS.md`).
 The first release, for Minecraft 1.21.1 on NeoForge 21.1.263 or newer, or Fabric (Loader 0.20.1+, Fabric API).
 
 ### Added
-- Snow builds up over the whole winter to a set depth (4 layers by default), with drifts, and melts back in spring.
+- Snow builds up over the whole winter, with drifts, and melts back in spring.
   Chunks you were away from show the snow they missed as soon as they load. Needs Serene Seasons. (D3, D8, D9, D10)
+- A snow line: low ground holds a thin cover (2 layers by default), rising evenly with height to a full block
+  on peaks (8 layers, from y 168). In spring the snow goes first where it is warmest and lingers where it is only just
+  above freezing, so the line climbs the hills over the spring. Far LoDs show the same. (D28)
 - Snow lies as one smooth blanket: next-door spots differ by a layer at most, with smooth bare patches instead of
   speckles. Far LoDs show the same. (D27)
 - Snow lies thinner under trees, and a thin layer rests on the leaves. (D10)
