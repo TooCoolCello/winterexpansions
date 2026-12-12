@@ -80,6 +80,11 @@ The repeatable check: `bash tools/qa/lodcheck.sh` starts the rig on `lod_test`, 
 `randomTickSpeed 1000`), waits up to `LODCHECK_SECONDS` (600) for a far snow pass that changes columns, prints PASS or
 FAIL with the pass's log line, and quits the game in every case. Log in `build/qa/`.
 
+Distant Horizons instead of Voxy (D21): `-Plod=dh` on `lodclient.py` (`EYES_LAUNCH="python -I tools/lodclient.py -Plod=dh"`)
+puts DH 3.4.1 in `run-lod/mods` in place of Voxy and its helpers; the two never load together. The check:
+`LOD=dh bash tools/qa/lodcheck.sh`. DH builds its far data on first join, which takes minutes on a new save; the check
+leaves `lod_test` in early winter with thin snow.
+
 ## Art checks
 
 - The carson-toolkit hooks run texlint on every PNG written under `textures/` and `modelshot check` on every model.

@@ -118,11 +118,13 @@ loom {
 // production lambda names: it cannot run in a Loom dev client. lodClientMods fills run-lod/mods with this mod's jar, the
 // Eyes & Hands bridge as a jar, Serene Seasons, GlitchCore and the LoD mods from Modrinth Maven; tools/lodclient.py starts
 // a production NeoForge client on that folder. Voxy is all rights reserved: never in the repo, the jar or a dependency.
+// -Plod=dh puts Distant Horizons there instead of Voxy (D21): the two LoD mods never load together.
 val lodMods = configurations.create("lodMods") { isCanBeConsumed = false; isTransitive = false }
 dependencies {
     lodMods("maven.modrinth:serene-seasons:${prop("serene_seasons_neoforge")}")
     lodMods("maven.modrinth:glitchcore:${prop("glitchcore_neoforge")}")
-    for (id in listOf("sodium_neoforge", "ffapi_neoforge", "roxy_neoforge", "voxy_fabric")) lodMods("maven.modrinth:${prop(id)}")
+    if (findProperty("lod") == "dh") lodMods("maven.modrinth:distanthorizons:${prop("distant_horizons")}")
+    else for (id in listOf("sodium_neoforge", "ffapi_neoforge", "roxy_neoforge", "voxy_fabric")) lodMods("maven.modrinth:${prop(id)}")
 }
 val eyesJar = tasks.register<Jar>("eyesJar") {
     from(eyes.output)

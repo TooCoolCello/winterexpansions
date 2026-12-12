@@ -39,7 +39,6 @@ import org.jetbrains.annotations.Nullable;
  * goes back through Voxy's own write path (mip, then insertUpdate), which rebuilds its coarser levels and meshes.
  */
 public final class VoxyCompat {
-    private static final long MIN_GAP_MILLIS = 60_000; // the sync's period: at most one pass per sync (D20)
     private static final int RECHECK_PASSES = 16; // a stack found empty is read again after this many passes (D20)
     // Voxy's voxel id: block id 20 bits at 27 (0 is air), biome 9 at 47, light 8 at 56 (sky | block << 4)
     private static final long BLOCK = 0xFFFFFL << 27, BIOME = 0x1FFL << 47, LIGHT = 0xFFL << 56;
@@ -48,11 +47,9 @@ public final class VoxyCompat {
     private static boolean failed; // Voxy absent or changed: off for the session
     private static @Nullable Api api;
     private static @Nullable Object marked; // the engine whose snow is marked (D18)
-    private static long lastPass;
-    private static @Nullable SnowSync lastSync; // the sync the last pass used
-    private static int lastX, lastZ, passes;
+    private static final FarPass due = new FarPass("winterexpansions-voxy");
+    private static int passes;
     private static Long2IntOpenHashMap empty = new Long2IntOpenHashMap(); // this engine's empty stacks: stack -> the pass that found it
-    private static @Nullable Thread worker;
 
     private VoxyCompat() {}
 
@@ -109,21 +106,12 @@ public final class VoxyCompat {
             if (engine != marked) {
                 markSnow(api, api.getMapper.invoke(engine));
                 marked = engine;
-                lastPass = 0; // a new world: a pass as soon as its sync is in
-                lastSync = null;
+                due.reset();
                 empty = new Long2IntOpenHashMap(); // a pass still on the old engine keeps the old map
             }
-            SnowSync sync = SnowSync.client;
-            if (sync == null || !sync.dimension().equals(level.dimension().location()) || worker != null && worker.isAlive()) return;
-            long now = System.currentTimeMillis();
-            int moved = Math.max(Math.abs(player.getBlockX() - lastX), Math.abs(player.getBlockZ() - lastZ));
-            if (now - lastPass < MIN_GAP_MILLIS || !sync.changedSince(lastSync) && moved < distance(api) * 64) return;
-            lastPass = now;
-            lastSync = sync;
-            lastX = player.getBlockX();
-            lastZ = player.getBlockZ();
-            Pass pass = new Pass(api, engine, level, sync, empty, ++passes);
-            worker = Thread.ofPlatform().name("winterexpansions-voxy").daemon().priority(Thread.MIN_PRIORITY).start(pass::run);
+            SnowSync sync = due.due(level, player, (int) (distance(api) * 64));
+            if (sync == null) return;
+            due.start(new Pass(api, engine, level, sync, empty, ++passes)::run);
         } catch (Throwable e) {
             WinterExpansions.LOG.warn("Voxy far snow is off for this session", e);
             failed = true;

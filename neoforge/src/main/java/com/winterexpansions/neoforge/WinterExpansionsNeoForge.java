@@ -1,6 +1,7 @@
 package com.winterexpansions.neoforge;
 
 import com.winterexpansions.WinterExpansions;
+import com.winterexpansions.compat.DistantHorizonsCompat;
 import com.winterexpansions.compat.VoxyCompat;
 import com.winterexpansions.core.IceMath;
 import com.winterexpansions.ice.LakeIceBlock;
@@ -69,6 +70,9 @@ public final class WinterExpansionsNeoForge {
             if (e.getLevel() instanceof ServerLevel level) SnowUpdater.onLevelUnload(level);
         });
         if (FMLEnvironment.dist.isClient()) // D19: far snow in Voxy, when it is here
-            NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> VoxyCompat.clientTick());
+            NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
+                VoxyCompat.clientTick();
+                DistantHorizonsCompat.clientTick(); // D21
+            });
     }
 }

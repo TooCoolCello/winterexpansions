@@ -21,6 +21,8 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.263 or newer, or Fabric
 - With Voxy (NeoForge), far land shows the season's snow and lake ice too, not the snow of whenever you last saw it. It
   catches up within a minute or two of new snowfall; far away it shows where snow lies, not how deep. The client config
   `farSnow` turns it off. (D5, D18, D19, D20)
+- With Distant Horizons, far land shows the season's snow and lake ice too. Near far land catches up first; at DH's
+  default distance the horizon can take several minutes. `farSnow` turns it off. (D21)
 - Snow can lie on ice (any ice block, not packed or blue ice). (D15)
 - One config file, `config/winterexpansions.json`; every key is listed in `CONFIG_REFERENCE.md`. (D6)
 

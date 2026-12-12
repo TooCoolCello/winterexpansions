@@ -246,3 +246,32 @@ Check: `tools/qa/lodcheck.sh` starts the rig on `lod_test`, starts a new snow ye
 year's totals go to zero) and passes when a far snow pass changes columns. Snowing instead proved nothing once the
 save's far snow was at full depth: ten passes changed 0 columns, correctly. First green run: the pass after the new year
 changed 428,800 columns and wrote 1,675 sections in 2.5 s (D19's full pass: 13.8 s for the same work).
+
+### D21 — Distant Horizons far snow: DH's stored data rewritten through its internals (the user, 2026-12-12: B; D5, D20)
+The user chose B over DH's public API: DH's API can only overwrite whole chunks, not read them, so far snow needs DH's
+internal classes. `compat/DistantHorizonsCompat` (client) compiles against DH 3.4.1 (LGPL-3.0: compileOnly, never
+bundled). If any DH class or method is missing or throws, far snow on DH is off for the session with one log line.
+
+What: the same passes as Voxy (D20): when the sync changes or the player moves a quarter of DH's radius, at least 60 s
+apart, on one background thread (`compat/FarPass`, now shared with `VoxyCompat`). A pass walks DH's detail-6 sections
+(64x64 columns, full block resolution) in a spiral from the player outwards, skips the client's own chunks (DH takes
+those in itself), runs each column through `LodColumn` and writes the changed columns back with
+`IDhLevel.updateDataSourcesAsync` (`applyToParent`: DH rebuilds its coarser levels from it).
+
+No empty memory here: DH generates far land over minutes after a join, so a section empty now is filled soon. Instead a
+listener on DH's provider (`addDataSourceUpdateListener`) collects the detail-6 sections DH saves; while no pass runs and
+the sync is unchanged, they get a pass of their own at most every 10 s. Our own writes come back through the listener
+too: one extra pass that changes nothing.
+
+Race (as D20): each changed section is read again just before the write; a column goes back only where DH still holds
+the column read, compared point by point on height, light, block and biome. Ids are compared through each map's pairs,
+not remapped: DH's id map read from disk has an empty lookup, so its merge gives every pair a new id (the first rig run
+counted all 63 M columns stale for this).
+
+Measured, LoD rig (`-Plod=dh`, superflat, DH defaults, Bitsum Highest Performance): DH's default radius is 16,577
+detail-6 sections, about 63 M columns. A full pass took 381 s on one low-priority thread and wrote 16,320 sections;
+Voxy's full pass is 13.5 s. Hot spots: `LodColumn.update`, DH's zstd reads, DH's id lookup (now cached per section).
+The spiral means near far land is done first and the horizon last.
+
+Rig: `-Plod=dh` on `lodclient.py` and `LOD=dh` on `lodcheck.sh` put DH in `run-lod/mods` instead of Voxy and its helpers.
+`lodcheck.sh` now passes only on a pass that writes sections (it passed on changed columns before, with 0 written).

@@ -60,7 +60,9 @@ The server decides all snow and ice. Clients only get what LoD adapters need to 
   (`SnowSync.client`); LoD adapters read it to compute far columns. Registered on NeoForge only (Fabric is not wired).
   `snow/LodColumn` gives one far column the server's snow and ice; `compat/VoxyCompat` (client, reflection only) feeds
   it Voxy's stored sections when a sync changes something and writes changed voxels back through Voxy's own path
-  (D18, D19, D20).
+  (D18, D19, D20). `compat/DistantHorizonsCompat` (client, compileOnly on DH's LGPL jar) does the same for Distant
+  Horizons' detail-6 sections through DH's internal provider and updater, and also passes over sections DH saves
+  while no sync changes (D21). `compat/FarPass` is what both share: when a pass is due, one background thread.
 
 ## 5. Rendering
 

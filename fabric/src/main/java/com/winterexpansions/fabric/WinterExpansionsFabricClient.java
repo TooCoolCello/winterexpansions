@@ -1,5 +1,6 @@
 package com.winterexpansions.fabric;
 
+import com.winterexpansions.compat.DistantHorizonsCompat;
 import com.winterexpansions.compat.VoxyCompat;
 import com.winterexpansions.ice.LakeIceBlock;
 import com.winterexpansions.snow.SnowSync;
@@ -14,6 +15,9 @@ public final class WinterExpansionsFabricClient implements ClientModInitializer 
     public void onInitializeClient() {
         BlockRenderLayerMap.INSTANCE.putBlocks(RenderType.translucent(), LakeIceBlock.thin, LakeIceBlock.medium); // NeoForge reads render_type
         ClientPlayNetworking.registerGlobalReceiver(SnowSync.TYPE, (sync, context) -> SnowSync.client = sync); // D16
-        ClientTickEvents.END_CLIENT_TICK.register(mc -> VoxyCompat.clientTick()); // D19
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            VoxyCompat.clientTick(); // D19
+            DistantHorizonsCompat.clientTick(); // D21
+        });
     }
 }

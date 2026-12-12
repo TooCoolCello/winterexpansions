@@ -98,3 +98,8 @@ Read by grep or from the bottom, never whole.
   dimension; `farSnow` client switch; Fabric client wiring (ice blocks, sync payload, render layer, Voxy tick). New
   `tools/qa/lodcheck.sh`: PASS, 428,800 columns and 1,675 sections in 2.5 s (was 13.8 s); later passes 2.2-2.4 s.
   Not done: a one-off rebuild of Voxy's coarse levels (needs a private Voxy method). Gate green (build, 5 GameTests).
+- LoD snow, D21: Distant Horizons far snow and ice (the user's B: DH internals, compileOnly on the LGPL jar). Passes
+  share `compat/FarPass` with Voxy; a DH save listener adds passes for newly generated sections. Fixed a stale check that
+  rejected every column (DH's id map from disk has no lookup). `LOD=dh bash tools/qa/lodcheck.sh`: PASS, 63.3 M columns,
+  16,320 sections written in 381 s; far land white to the horizon
+  (`neoforge/versions/1.21.1/run-lod/eyes/shots/dh_far_snow.png`). Gate green. Open: the full-pass cost at DH's radius.

@@ -41,6 +41,9 @@ dependencies {
     (if (obfuscated) "modCompileOnly" else "compileOnly")("maven.modrinth:glitchcore:${prop("glitchcore_fabric")}")
     // Serene Seasons' ModConfig extends night-config types (GlitchCore jar-in-jars 3.6.7 on Fabric; NeoForge ships it).
     compileOnly("com.electronwill.night-config:core:3.6.7")
+    // Distant Horizons (optional, client, D21): LGPL-3.0, so common compiles against it; touched only from
+    // compat/DistantHorizonsCompat, and only its loader-neutral core and API classes (no Minecraft types in what it calls).
+    compileOnly("maven.modrinth:distanthorizons:${prop("distant_horizons")}")
 }
 
 // The Architectury transformer recomputes stack frames, so it must load core's classes. It uses this configuration when

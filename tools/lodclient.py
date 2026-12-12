@@ -1,6 +1,8 @@
 """Start a production NeoForge client on neoforge/versions/1.21.1/run-lod with Voxy, for the far LoD checks (D17).
 
-    python -I tools/lodclient.py [-PeyesWorld=<save>] [-PeyesWindow=<w>x<h>] [-PeyesForeground]
+    python -I tools/lodclient.py [-Plod=dh] [-PeyesWorld=<save>] [-PeyesWindow=<w>x<h>] [-PeyesForeground]
+
+-Plod=dh runs Distant Horizons instead of Voxy (D21).
 
 Eyes & Hands starts it (EYES_LAUNCH; see docs/DEVELOPMENT.md) and it returns when the game closes. It first fills
 run-lod/mods (gb lodClientMods), then runs NeoForge 21.1.263 from ATLauncher's libraries with the arguments of the
@@ -55,7 +57,8 @@ def args(world, window, foreground):
 def main(argv):
     opts = dict(re.match(r"-P(\w+)=?(.*)", x).groups() for x in argv if x.startswith("-P"))
     # shutil.which: CreateProcess alone would find System32\bash.exe (WSL) before Git Bash
-    gb = subprocess.run([shutil.which("bash"), ".claude/bin/gb", ":neoforge:1.21.1:lodClientMods"], cwd=ROOT)
+    gb = subprocess.run([shutil.which("bash"), ".claude/bin/gb", ":neoforge:1.21.1:lodClientMods",
+                         "-Plod=" + opts.get("lod", "voxy")], cwd=ROOT)
     if gb.returncode:
         return gb.returncode
     cmd = args(opts.get("eyesWorld", "eyes_test"), opts.get("eyesWindow", "1920x1080"), "eyesForeground" in opts)
