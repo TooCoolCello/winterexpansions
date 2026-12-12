@@ -3,7 +3,7 @@
 <!-- Overwritten by the handoff skill at the end of every session. Under 40 lines: facts and file paths, no history. -->
 
 ## Goal now
-Far-LoD snow (D5): Voxy (D20) and Distant Horizons (D21-D23) done. DH radius cap waits on Carson (below).
+Far-LoD snow (D5): Voxy (D20) and Distant Horizons (D21-D23) done. No DH radius cap (Carson: working is good).
 
 ## Build
 OK: `gb test :neoforge:1.21.1:runGameTestServer` (25s, 0 warnings). `gb build` OK. Pushed `d4bd847`.
@@ -19,8 +19,8 @@ OK: `gb test :neoforge:1.21.1:runGameTestServer` (25s, 0 warnings). `gb build` O
   pass wrote 7,776 sections, no new-data pass after it.
 
 ## Next up
-1. If Carson wants it: a radius cap or more speed in `DistantHorizonsCompat.Pass` (left: DH reads, `LodColumn`).
-2. Later: Fabric server half (weather log, sync send, snow updates), SRM compat, ice cost in `neoforge/src/perf/`.
+1. Carson picks: Fabric (does nothing yet: D10, no lake ice: D14), SRM double snow (D3), or ice cost perf.
+2. Fabric server half = weather log, sync send, snow updates; ice cost bench in `neoforge/src/perf/`.
 
 ## Traps & decisions
 - DH id maps read from disk have an empty lookup (`FullDataPointIdMap.deserialize` fills only the list): never trust
@@ -36,4 +36,4 @@ OK: `gb test :neoforge:1.21.1:runGameTestServer` (25s, 0 warnings). `gb build` O
 - Keep Stonecutter's active version `1.21.1` when committing.
 
 ## Open questions for Carson
-- DH pass: 0 FPS cost, about 2.5 cores while it runs, re-read fixed (D23). Good enough, or cap the radius?
+- What next: Fabric, SRM, or ice perf?
