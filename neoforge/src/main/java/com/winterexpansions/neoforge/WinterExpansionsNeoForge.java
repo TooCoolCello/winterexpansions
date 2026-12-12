@@ -5,6 +5,7 @@ import com.winterexpansions.core.IceMath;
 import com.winterexpansions.ice.LakeIceBlock;
 import com.winterexpansions.snow.ChunkMarks;
 import com.winterexpansions.snow.SnowMark;
+import com.winterexpansions.snow.SnowSync;
 import com.winterexpansions.snow.SnowUpdater;
 import java.util.function.Supplier;
 import net.minecraft.server.level.ServerLevel;
@@ -17,6 +18,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
@@ -38,6 +40,8 @@ public final class WinterExpansionsNeoForge {
     public WinterExpansionsNeoForge(IEventBus modBus) {
         ATTACHMENTS.register(modBus);
         BLOCKS.register(modBus);
+        modBus.addListener((RegisterPayloadHandlersEvent e) -> // D16: the client keeps the last sync for its far LoDs
+            e.registrar("1").playToClient(SnowSync.TYPE, SnowSync.CODEC, (sync, context) -> SnowSync.client = sync));
         WinterExpansions.init(FMLPaths.CONFIGDIR.get(), new ChunkMarks() {
             @Override
             public SnowMark get(LevelChunk chunk) {

@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.Fluids;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Staged lake ice for one column (D4, D14), run by the snow updater before the column's snow. Like snow it changes
@@ -61,8 +62,12 @@ public final class LakeIce {
 
     /** Frost depth at the end of {@code totals} of year {@code year}, starting from what the year before left. */
     public static double frost(WeatherLog log, int year, SnowMark.Totals totals, double[] temps, SnowConfig cfg) {
+        return frost(log.totals(year - 1), totals, temps, cfg);
+    }
+
+    /** @param before the year before's totals; null when the log has none */
+    public static double frost(@Nullable SnowMark.Totals before, SnowMark.Totals totals, double[] temps, SnowConfig cfg) {
         double freeze = cfg.iceFreezeRate / TICKS_PER_DAY, thaw = cfg.iceThawRate / TICKS_PER_DAY;
-        SnowMark.Totals before = log.totals(year - 1);
         double start = before == null ? 0
             : IceMath.frostDepth(0, temps, before.ticks(), 12, FREEZE_TEMPERATURE, freeze, thaw, cfg.iceDeepCap);
         return IceMath.frostDepth(start, temps, totals.ticks(), 12, FREEZE_TEMPERATURE, freeze, thaw, cfg.iceDeepCap);

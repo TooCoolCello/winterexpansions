@@ -55,6 +55,10 @@ The server decides all snow and ice. Clients only get what LoD adapters need to 
 
 (Each payload: direction, what it carries, what the receiver checks.)
 
+- `winterexpansions:snow_sync` (D16), server to client, `SnowSync`: salt, snow year, this and last year's weather totals,
+  the config. Sent on arrival in a dimension with seasons and once a minute to all. The client only stores it
+  (`SnowSync.client`); LoD adapters read it to compute far columns. Registered on NeoForge only (Fabric is not wired).
+
 ## 5. Rendering
 
 (Static models baked into chunks; moving parts in block entity renderers; what costs per frame.)

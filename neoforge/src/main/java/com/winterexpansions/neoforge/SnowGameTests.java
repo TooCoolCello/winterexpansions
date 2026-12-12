@@ -7,8 +7,10 @@ import com.winterexpansions.core.SnowConfig;
 import com.winterexpansions.ice.LakeIce;
 import com.winterexpansions.ice.LakeIceBlock;
 import com.winterexpansions.snow.SnowMark;
+import com.winterexpansions.snow.SnowSync;
 import com.winterexpansions.snow.SnowUpdater;
 import com.winterexpansions.snow.WeatherLog;
+import io.netty.buffer.Unpooled;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
@@ -17,6 +19,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.biome.Biome;
@@ -34,7 +37,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(WinterExpansions.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class SnowGameTests {
-    private static final int EARLY_WINTER = 3, MID_WINTER = 4, EARLY_SPRING = 6, MID_SPRING = 7; // snow-year indices (0 = EARLY_AUTUMN)
+    private static final int EARLY_WINTER = 3, MID_WINTER = 4, LATE_WINTER = 5, EARLY_SPRING = 6, MID_SPRING = 7; // snow-year indices (0 = EARLY_AUTUMN)
 
     @GameTest(template = "empty", skyAccess = true) // no barrier roof: the snow must reach the ground
     public static void snowLandsStaysDugAndMelts(GameTestHelper helper) {
@@ -145,6 +148,72 @@ public final class SnowGameTests {
         helper.setBlock(ice, LakeIceBlock.thin);
         helper.spawn(EntityType.ZOMBIE, ice.above(2));
         helper.succeedWhen(() -> helper.assertBlockPresent(Blocks.WATER, ice));
+    }
+
+    /**
+     * Far LoDs (D5, D16): a client given the sync payload (through its codec) works out exactly the snow and ice the
+     * server gives a chunk loading for the first time, column by column: open ground, ground under leaves, the top of
+     * the leaves, and ponds 1 to 4 deep. Moderate snow, so the layer counts differ from column to column.
+     */
+    @GameTest(template = "pond", skyAccess = true)
+    public static void clientSyncPredictsNewChunks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int floor = 4, leaves = 7; // stone up to the floor; grass at x 5..7 and 11; leaves over x 8..10; ponds at z 1, x 1..4
+        for (int x = 0; x <= 11; x++)
+            for (int z = 0; z <= 2; z++)
+                for (int y = 0; y <= 9; y++) {
+                    BlockState b = y < floor ? Blocks.STONE.defaultBlockState()
+                        : y == floor ? (x >= 5 && x <= 7 || x == 11 ? Blocks.GRASS_BLOCK : Blocks.STONE).defaultBlockState()
+                        : y == leaves && x >= 8 && x <= 10 ? Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true)
+                        : Blocks.AIR.defaultBlockState();
+                    if (z == 1 && x >= 1 && x <= 4 && y <= floor && y > floor - x) b = Blocks.WATER.defaultBlockState();
+                    helper.setBlock(new BlockPos(x, y, z), b);
+                }
+        Set<LevelChunk> chunks = new HashSet<>();
+        for (int x = 0; x <= 11; x++) chunks.add(level.getChunkAt(helper.absolutePos(new BlockPos(x, floor, 1))));
+
+        WeatherLog log = WeatherLog.of(level);
+        SnowMark.Totals saved = log.now().copy();
+        try {
+            clear(log.now());
+            for (LevelChunk c : chunks) WinterExpansions.marks().set(c, new SnowMark(log.year() + 1, SnowMark.EMPTY)); // fresh
+            log.now().ticks()[EARLY_WINTER] = log.now().ticks()[MID_WINTER] = 24000;
+            log.now().snow()[MID_WINTER] = 2.5;
+            log.now().snow()[LATE_WINTER] = 0.5;
+            log.now().melt()[EARLY_SPRING] = 1.5; // takes some where early spring is warm
+            for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);
+
+            FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+            SnowSync.CODEC.encode(buf, SnowSync.of(level));
+            SnowSync sync = SnowSync.CODEC.decode(buf);
+            double[] temps = new double[12];
+            Set<Integer> seen = new HashSet<>();
+            for (int x = 0; x <= 11; x++)
+                for (int z = 0; z <= 2; z++) {
+                    BlockPos ground = helper.absolutePos(new BlockPos(x, floor + 1, z));
+                    Holder<Biome> biome = level.getNoiseBiome(ground.getX() >> 2, ground.getY() >> 2, ground.getZ() >> 2);
+                    helper.assertTrue(biome.value().hasPrecipitation(), "the test biome must have precipitation");
+                    SereneSeasonsCompat.temperatures(biome, ground, temps);
+                    boolean water = z == 1 && x >= 1 && x <= 4, under = x >= 8 && x <= 10;
+                    int stage = sync.ice(ground.getX(), ground.getZ(), water ? x : 0, temps);
+                    if (water) assertIce(helper, level, new BlockPos(x, floor, z), stage);
+                    int layers = sync.ground(ground.getX(), ground.getZ(), temps, under, sync.groundCap(water, stage));
+                    assertSnow(helper, new BlockPos(x, floor + 1, z), layers, "ground");
+                    seen.add(layers);
+                    if (under) assertSnow(helper, new BlockPos(x, leaves + 1, z), sync.canopy(ground.getX(), ground.getZ(), temps), "leaves");
+                }
+            helper.assertTrue(seen.size() >= 3, "layer counts too uniform to prove anything: " + seen);
+        } finally {
+            restore(log, saved, chunks);
+        }
+        helper.succeed();
+    }
+
+    private static void assertSnow(GameTestHelper helper, BlockPos pos, int layers, String where) {
+        BlockState state = helper.getBlockState(pos);
+        int found = state.is(Blocks.SNOW) ? state.getValue(SnowLayerBlock.LAYERS) : 0;
+        if (found != layers || layers == 0 && !state.isAir())
+            helper.fail("client predicts " + layers + " snow layers on the " + where + ", server has " + state, pos);
     }
 
     private static void assertIce(GameTestHelper helper, ServerLevel level, BlockPos rel, int stage) {

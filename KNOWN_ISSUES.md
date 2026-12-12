@@ -6,6 +6,12 @@ or minor. Newest section at the top. An entry is removed when it is fixed (the f
 
 Each entry: the symptom in bold, the D number, what is known (numbers, when it happens), and what was not checked.
 
+## Far LoDs (DECISIONS D5, D16)
+
+- (·) **Far LoD snow can differ from the real chunk** (D16): the client computes this year's snow only (no snow carried over
+  from an older year, D9), and uses its own Serene Seasons config for temperatures (not synced; a server with changed season
+  temperatures gives other numbers).
+
 ## Lake ice (DECISIONS D4, D14)
 
 - (!) **Fabric has no lake ice** (D14): the two ice blocks are registered on NeoForge only.

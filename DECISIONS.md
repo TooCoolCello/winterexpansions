@@ -47,7 +47,7 @@ breaks when stood on), medium (waterlogged top slab, vanilla break cracks via de
 vanilla ice. All vanilla ice texture, no new art (the user). A 256-bit per-chunk set marks columns we froze: player and worldgen ice
 are never staged or thawed. Boats break thin ice (Boat tick mixin); mobs path around it (one common WalkNodeEvaluator mixin).
 
-### D5 — Far LoDs show the exact snow (PLAN ONLY) (the user, 2026-11-29: exact, not a tint)
+### D5 — Far LoDs show the exact snow (PLAN ONLY; being built: D16) (the user, 2026-11-29: exact, not a tint)
 Because depth is a pure function (D2, D3), a client can compute any column's snow without the chunk. Needed: (1) a small
 server-to-client sync of the salt (a one-way hash of the seed, never the seed), the weather log and the numbers the maths uses;
 (2) one adapter per LoD mod, inside this mod as an optional compat class, that rewrites the surface of its stored LoD data in the
@@ -155,3 +155,19 @@ server keeps); packed ice, blue ice and barriers keep vanilla's rule. It applies
 rule the client must reach without the server's iced bits. `SnowUpdater.canHoldSnow` mirrors it. When lake ice thaws to water,
 `LakeIce.apply` removes the snow above it; at the medium stage it keeps the normal cap. Proof: `lakeicefreezesshallowfirstandthaws`
 now checks the cap on solid lake ice and placed ice, `canSurvive` true on ice, and no snow left once the ice thawed.
+
+### D16 — LoD snow, part 1: the sync and the client's column maths (D5 as real code met it)
+D5 part (1). `SnowSync` is a play-to-client payload (`winterexpansions:snow_sync`, protocol "1"): the salt, the snow year, this
+year's totals, last year's totals (only for the frost start of the ice) and the server's config as JSON. The server sends it to
+each player the tick they arrive in a dimension with seasons (join, respawn, dimension change) and to everyone once a minute
+(about 1 KB). The client keeps the last one. Its methods `ice`, `groundCap`, `ground` and `canopy` give, per column, what the
+server gives a chunk that loads now for the first time, through the same `SnowUpdater.layers`, `drift`, `cold` and
+`LakeIce.stage`/`frost` the server runs. So a far LoD shows this year's snow only: a real chunk may also hold snow carried
+over from an older year (D9, KNOWN_ISSUES), close enough per D5. Temperatures come from the client's own Serene Seasons.
+What reading LSS and Voxy found (before any adapter code): Lod Server Support resends a chunk to clients only when its region
+file changed, and serves cached frames otherwise, so the seasonal snow in unloaded chunks cannot travel through it; the
+client-side plan of D5 holds. Voxy (all rights reserved) is used only through its public classes, looked up at run time, never
+compiled against, copied or shipped: its write path (`VoxelizedSection`, `WorldVoxilizedSectionMipper.mipSection`,
+`WorldUpdater.insertUpdate`) rebuilds the coarser levels, as D5 needs. Proof: GameTest `clientsyncpredictsnewchunks` sends the
+payload through its codec and checks the client's numbers against the server's blocks on 36 columns (open ground, under
+leaves, the leaves, ponds 1 to 4 deep) under moderate snow, at least 3 different layer counts.

@@ -91,6 +91,7 @@ public final class SnowUpdater {
     public static void tick(ServerLevel level) {
         if (!SereneSeasonsCompat.hasSeasons(level)) return;
         WeatherLog.of(level).tick(level);
+        SnowSync.sendDue(level);
         SnowConfig cfg = WinterExpansions.config();
         Rotation r = rotation(level);
         long now = level.getGameTime();
@@ -144,7 +145,7 @@ public final class SnowUpdater {
         int maxDepth = LakeIce.maxDepth(cfg);
         double[] temps = new double[12];
         boolean[] cold = new boolean[12];
-        double[] snowFrom = new double[12], meltFrom = new double[12], snowTo = new double[12], meltTo = new double[12];
+        double[] snowScratch = new double[12], meltScratch = new double[12];
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int minX = chunk.getPos().getMinBlockX(), minZ = chunk.getPos().getMinBlockZ();
         Int2ObjectOpenHashMap<ShortSet> changes = live ? new Int2ObjectOpenHashMap<>() : null;
@@ -196,19 +197,19 @@ public final class SnowUpdater {
                 }
                 if (!snowMoved) continue;
                 if (!looked) SereneSeasonsCompat.temperatures(biome, pos.set(x, groundY, z), temps);
-                for (int i = 0; i < 12; i++) cold[i] = needed[i] && temps[i] < SNOW_TEMPERATURE;
+                for (int i = 0; i < 12; i++) cold[i] = needed[i] && cold(temps[i]);
 
-                double drift = 1 + cfg.driftStrength * (2 * SnowMath.driftNoise(salt, x, z, cfg.driftWavelength) - 1);
+                double drift = drift(salt, x, z, cfg);
                 boolean canopy = topY > groundY;
                 int groundDelta = 0, canopyDelta = 0;
                 for (int k = 0; k < from.length; k++) {
                     if (to[k] == null) continue; // unchanged since the mark
                     int y = mark.year() + k;
                     groundDelta += layerDelta(salt, x, z, y, cold, from[k], to[k], drift * (canopy ? cfg.underTreeFactor : 1),
-                        groundCap, snowFrom, meltFrom, snowTo, meltTo);
+                        groundCap, snowScratch, meltScratch);
                     if (canopy && cfg.canopyMaxLayers > 0)
                         canopyDelta += layerDelta(salt, x, z, y, cold, from[k], to[k], drift, cfg.canopyMaxLayers,
-                            snowFrom, meltFrom, snowTo, meltTo);
+                            snowScratch, meltScratch);
                 }
                 changed |= apply(chunk, pos.set(x, groundY, z), groundDelta, groundCap, changes);
                 if (canopy) changed |= apply(chunk, pos.set(x, topY, z), canopyDelta, cfg.canopyMaxLayers, changes);
@@ -232,15 +233,34 @@ public final class SnowUpdater {
 
     /** Layers at {@code to} minus layers at {@code from} for one column and one year. Scratch arrays are reused. */
     private static int layerDelta(long salt, int x, int z, int year, boolean[] cold, SnowMark.Totals from,
-                                  SnowMark.Totals to, double snowFactor, int cap,
-                                  double[] snowFrom, double[] meltFrom, double[] snowTo, double[] meltTo) {
+                                  SnowMark.Totals to, double snowFactor, int cap, double[] snow, double[] melt) {
+        return layers(salt, x, z, year, cold, to, snowFactor, cap, snow, melt) - layers(salt, x, z, year, cold, from, snowFactor, cap, snow, melt);
+    }
+
+    /**
+     * Layers one column holds in one year at {@code totals}: snow in its cold sub-seasons, melt in its warm ones. The
+     * server takes differences of this; LoD clients (D5, D16) use it directly.
+     *
+     * @param snow scratch, 12 long
+     * @param melt scratch, 12 long
+     */
+    public static int layers(long salt, int x, int z, int year, boolean[] cold, SnowMark.Totals totals, double snowFactor,
+                             int cap, double[] snow, double[] melt) {
         for (int i = 0; i < 12; i++) {
-            snowFrom[i] = cold[i] ? from.snow()[i] * snowFactor : 0;
-            meltFrom[i] = cold[i] ? 0 : from.melt()[i];
-            snowTo[i] = cold[i] ? to.snow()[i] * snowFactor : 0;
-            meltTo[i] = cold[i] ? 0 : to.melt()[i];
+            snow[i] = cold[i] ? totals.snow()[i] * snowFactor : 0;
+            melt[i] = cold[i] ? 0 : totals.melt()[i];
         }
-        return SnowMath.layers(salt, x, z, year, snowTo, meltTo, cap) - SnowMath.layers(salt, x, z, year, snowFrom, meltFrom, cap);
+        return SnowMath.layers(salt, x, z, year, snow, melt, cap);
+    }
+
+    /** A column's drift: its snowfall multiplier from the drift noise (D8: noise only, no wind). */
+    public static double drift(long salt, int x, int z, SnowConfig cfg) {
+        return 1 + cfg.driftStrength * (2 * SnowMath.driftNoise(salt, x, z, cfg.driftWavelength) - 1);
+    }
+
+    /** Below this a sub-season snows on a column instead of melting it. */
+    public static boolean cold(double temperature) {
+        return temperature < SNOW_TEMPERATURE;
     }
 
     /**

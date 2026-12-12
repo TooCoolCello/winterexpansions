@@ -80,3 +80,8 @@ Read by grep or from the bottom, never whole.
 - Not done: Fabric wiring; ice cost in the perf run.
 - Snow on ice (D15, the user chose B): `SnowOnIceMixin`, `canHoldSnow` mirror, lake test checks the cap on ice.
   `gb test` OK, GameTests 4/4.
+
+## Phase 4 — Far LoDs (D5)
+- D16: `SnowSync` payload (server to client, NeoForge) and the client column maths; `SnowUpdater.layers`/`drift`/`cold` and
+  `LakeIce.frost(before, ...)` shared with the server. GameTest `clientsyncpredictsnewchunks`. `gb test` OK,
+  `:neoforge:1.21.1:runGameTestServer` 5/5 passed. Nothing a player sees yet: the Voxy adapter (D17) uses it.
