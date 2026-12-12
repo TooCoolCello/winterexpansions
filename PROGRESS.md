@@ -106,3 +106,5 @@ Read by grep or from the bottom, never whole.
 - LoD snow, D22: DH pass speed. JFR showed 88% in our column layout (DH stores the sky as air: about 380 blocks a column);
   layout now stops one block over the highest solid block, and DH's writes overlap our reads (4 queued). Full pass 381 s
   to 82.6 s, far land unchanged (`neoforge/versions/1.21.1/run-lod/eyes/shots/dh_far_snow_fast.png`). Gate green.
+- LoD snow, D23: DH's save listener skips our own writes, so a pass that wrote no longer wakes a full re-read
+  (12,490 sections, 27.6 s after a join, now none). Cost measured: 0 FPS, about 2.5 cores while a pass runs. Gate green.

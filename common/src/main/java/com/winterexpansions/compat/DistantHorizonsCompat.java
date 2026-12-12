@@ -64,6 +64,7 @@ public final class DistantHorizonsCompat {
     private static @Nullable Object world; // the DH world of the last tick
     private static @Nullable Object listened; // the DH data provider the listener is on
     private static final Set<Long> stored = ConcurrentHashMap.newKeySet(); // detail-6 sections DH saved since the last pass
+    private static final Set<Long> ours = ConcurrentHashMap.newKeySet(); // detail-6 sections our own write is updating now
     private static long lastNewData;
 
     private DistantHorizonsCompat() {}
@@ -128,11 +129,13 @@ public final class DistantHorizonsCompat {
             due.start(new Pass(w, dh, level, player, sync, radius, only)::run);
         }
 
-        // On DH's update thread, under its section lock: only note the section. Our own writes come back here too, and
-        // their re-read finds nothing to change.
+        // On DH's update thread, under its section lock: only note the section. Our own writes come back here too: each
+        // skips its one save, so a join does not re-read every section it just wrote (D23).
+        // ponytail: when DH saves its own data in that section while our write is queued, whichever save comes first is
+        // skipped and the other still counts; if ours changed nothing and saved nothing, DH's is lost until the next pass
         private static final IDataSourceUpdateListenerFunc<FullDataSourceV2> LISTENER = src -> {
             long pos = src.getPos();
-            if (DhSectionPos.getDetailLevel(pos) == 6) stored.add(pos);
+            if (DhSectionPos.getDetailLevel(pos) == 6 && !ours.remove(pos)) stored.add(pos);
         };
     }
 
@@ -258,7 +261,11 @@ public final class DistantHorizonsCompat {
                     in.isEmpty = false;
                     in.applyToParent = true; // DH rebuilds the coarser levels from it
                     while (writing.size() >= IN_FLIGHT) waitOldest();
-                    writing.add(dh.updateDataSourcesAsync(in).whenComplete((r, e) -> in.close())); // as DH closes its own
+                    ours.add(pos);
+                    writing.add(dh.updateDataSourcesAsync(in).whenComplete((r, e) -> { // DH saves and calls the listener before this
+                        ours.remove(pos);
+                        in.close(); // as DH closes its own
+                    }));
                     sent = true;
                     written++;
                 } finally {

@@ -293,3 +293,18 @@ Measured, LoD rig, Bitsum Highest Performance, one full pass over 16,577 section
 layout cut 161 s (16,320 written, 95 s waiting on writes); plus overlapped writes 82.6 s (15,951 written, 9.4 s
 waiting). Separate runs: they swing 1.5-2x, the gain is larger than that. A radius cap stays open until the user
 judges this speed.
+
+### D23 — Distant Horizons: our own writes do not wake the new-data pass (the user, 2026-12-12: B; D21)
+DH calls its save listener for every section it saves, our own writes included (`FullDataUpdaterV2.updateDataSource`,
+on the pool thread, before the write's future completes). So after each pass that wrote, a "new data" pass re-read every
+section written and changed nothing: 12,490 sections, 27.6 s of one thread after a join on the LoD rig.
+
+Now each section is marked while our write to it is queued; the listener skips one save of a marked section, and the
+write's completion clears the mark. When DH saves its own data in that section meanwhile, whichever save comes first is
+skipped and the other still counts. Only when our write saves nothing (no change after the merge) and DH's lands while it
+is queued is DH's lost, until the next full pass. Rejected: removing every written section from the new-data set after
+a pass (a whole pass long window, not one write), and running DH's update ourselves to tag the thread (skips DH's
+own in-flight bookkeeping).
+
+Measured, LoD rig: join pass wrote 7,776 sections, no new-data pass followed (before: one 12,490-section re-read).
+Measured cost of a pass, same rig, one run: FPS 236 idle, 235 during a pass; game CPU 1.8 cores idle, 4.35 during it.
