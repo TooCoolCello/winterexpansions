@@ -27,7 +27,8 @@ OK: :neoforge:1.21.1:runGameTestServer (20s, 0 warnings). Full log: .claude/logs
 - Season sprint recipe and run-eyes config edits: `docs/DEVELOPMENT.md` (edit configs only with the game stopped).
 - Perf run: check `powercfg /getactivescheme` first; Kiwi/SRM threads keep the JVM alive, harness exits 5 s after stop.
 - GameTest server with zero tests hangs after "No test functions were given!": keep at least one test.
-- Our snow costs ~1.3-2x what it replaces, inside its 500 us budget (KNOWN_ISSUES); temperature caching untried.
+- Snow cost after D13: ~1.9x vanilla snow in winter, ~1.0x vanilla snow + SS melt in spring (KNOWN_ISSUES, PROGRESS 2b).
+- Gate is `gb test` + `gb :neoforge:1.21.1:runGameTestServer`; Fabric's GameTest server fails (GlitchCore, typetools).
 - gb cds to `$CLAUDE_PROJECT_DIR`: from a session rooted elsewhere run `CLAUDE_PROJECT_DIR=<repo> bash .claude/bin/gb`.
 - `SeasonHooks` (`sereneseasons.season`) only from `compat/SereneSeasonsCompat`.
 - Packperf is shared: never launch there or touch its `instance\` while a Minecraft JVM runs.

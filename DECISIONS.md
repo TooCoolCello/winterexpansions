@@ -108,3 +108,15 @@ A and B share the same ticks. Ours runs as in play and is timed by a perf-only m
 per season a fresh far square is loaded to time the catch-up. SRM and Kiwi go only into `run-perf/mods`. Results:
 `run-perf/perf-results.txt`; the server halts itself. `verifyNoEyes` now also fails on any perf class or mod id in the jar.
 Limit: the systems share one world, so each sees the others' snow; fine for timing, not for comparing looks.
+
+### D13 — One temperature lookup per column, Serene Seasons' formula mirrored
+A JFR profile of the perf run (1 ms sampling, 171 samples in `SnowUpdater.update`) put 56% of the updater in temperature
+lookups: up to 12 Serene Seasons calls per column, each one a vanilla `Biome.getTemperature` whose per-thread cache churns
+on our unique positions, plus SS's tag and dimension checks. `getNoiseBiome` took 18% and `Totals.sameAs` 13% (compared per
+column and year); the snow maths itself about 5%. Now `SereneSeasonsCompat.cold` reads the vanilla temperature once (through
+the `BiomeAccessor` invoker: private in vanilla, public only on NeoForge) and adds each sub-season's `biomeTempAdjustment`
+the way `SeasonHooks.getBiomeTemperatureInSeason` (10.1.0.9) does; the GameTest `coldmatchessereneseasons` checks it against
+SS's own answer for every biome, every sub-season and three heights, so a formula change on SS's side fails the gate. The
+years that moved are decided once per update, and columns in one 4x4x4 biome cell share the biome lookup.
+Not done: caching the cold mask per biome and height (vanilla's temperature has no x/z term at y 80 and below unless the biome
+is frozen), which would mirror more vanilla internals for the rest of the temperature cost.

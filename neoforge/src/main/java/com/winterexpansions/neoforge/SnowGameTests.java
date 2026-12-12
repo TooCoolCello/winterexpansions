@@ -1,15 +1,19 @@
 package com.winterexpansions.neoforge;
 
 import com.winterexpansions.WinterExpansions;
+import com.winterexpansions.compat.SereneSeasonsCompat;
 import com.winterexpansions.core.SnowConfig;
 import com.winterexpansions.snow.SnowMark;
 import com.winterexpansions.snow.SnowUpdater;
 import com.winterexpansions.snow.WeatherLog;
 import java.util.Arrays;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
@@ -66,6 +70,28 @@ public final class SnowGameTests {
             System.arraycopy(saved.melt(), 0, log.now().melt(), 0, 12);
             WinterExpansions.marks().set(chunk, new SnowMark(log.year(), log.now().copy()));
         }
+        helper.succeed();
+    }
+
+    /** The one-lookup cold check gives Serene Seasons' own answer in every biome, sub-season and height band. */
+    @GameTest(template = "empty")
+    public static void coldMatchesSereneSeasons(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        boolean[] all = new boolean[12], cold = new boolean[12];
+        Arrays.fill(all, true);
+        int checked = 0;
+        for (Holder<Biome> biome : level.registryAccess().registryOrThrow(Registries.BIOME).holders().toList()) {
+            for (BlockPos pos : new BlockPos[] {new BlockPos(5, 64, -7), new BlockPos(-300, 100, 41), new BlockPos(77, 200, 1200)}) {
+                SereneSeasonsCompat.cold(biome, pos, 0.15F, all, cold);
+                for (int i = 0; i < 12; i++) {
+                    boolean expected = SereneSeasonsCompat.temperature(level, SereneSeasonsCompat.subSeasonAtSnowYearIndex(i), biome, pos) < 0.15F;
+                    if (cold[i] != expected)
+                        helper.fail(biome.getRegisteredName() + " at " + pos.toShortString() + ", sub-season " + i + ": cold " + cold[i] + ", Serene Seasons " + expected);
+                    checked++;
+                }
+            }
+        }
+        helper.assertTrue(checked > 12 * 3 * 50, "too few biomes checked: " + checked / 36);
         helper.succeed();
     }
 

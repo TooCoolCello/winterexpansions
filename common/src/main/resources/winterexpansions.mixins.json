@@ -4,6 +4,7 @@
   "package": "com.winterexpansions.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "BiomeAccessor",
     "GrassUnderSnowMixin",
     "SereneMeltMixin",
     "ServerLevelSnowMixin"

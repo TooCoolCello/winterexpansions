@@ -146,11 +146,18 @@ public final class SnowUpdater {
         // Sub-seasons with no snow and no melt logged in any year of the range need no temperature (the costly part):
         // their totals are 0 whether the column is cold or not.
         boolean[] needed = new boolean[12];
+        // Years whose totals moved since the mark, decided once here rather than per column.
+        SnowMark.Totals[] from = new SnowMark.Totals[log.year - mark.year() + 1], to = new SnowMark.Totals[from.length];
         for (int y = mark.year(); y <= log.year; y++) {
-            SnowMark.Totals to = log.totals(y);
-            if (to == null) continue;
-            for (int i = 0; i < 12; i++) needed[i] |= to.snow()[i] != 0 || to.melt()[i] != 0;
+            SnowMark.Totals t = log.totals(y); // null: a year from before the log existed
+            SnowMark.Totals f = y == mark.year() ? mark.totals() : SnowMark.EMPTY;
+            if (t == null || f.sameAs(t)) continue;
+            from[y - mark.year()] = f;
+            to[y - mark.year()] = t;
+            for (int i = 0; i < 12; i++) needed[i] |= t.snow()[i] != 0 || t.melt()[i] != 0;
         }
+        long biomeCell = Long.MAX_VALUE; // columns in one 4x4x4 biome cell share the lookup
+        Holder<Biome> biome = null;
 
         for (int lx = 0; lx < 16; lx++) {
             for (int lz = 0; lz < 16; lz++) {
@@ -158,22 +165,24 @@ public final class SnowUpdater {
                 int groundY = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, lx, lz) + 1;
                 int topY = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, lx, lz) + 1;
                 pos.set(x, groundY, z);
-                Holder<Biome> biome = chunk.getNoiseBiome(x >> 2, groundY >> 2, z >> 2);
+                long cell = BlockPos.asLong(x >> 2, groundY >> 2, z >> 2);
+                if (cell != biomeCell) {
+                    biomeCell = cell;
+                    biome = chunk.getNoiseBiome(x >> 2, groundY >> 2, z >> 2);
+                }
                 if (!biome.value().hasPrecipitation()) continue;
-                for (int i = 0; i < 12; i++)
-                    cold[i] = needed[i] && SereneSeasonsCompat.temperature(level, SereneSeasonsCompat.subSeasonAtSnowYearIndex(i), biome, pos) < SNOW_TEMPERATURE;
+                SereneSeasonsCompat.cold(biome, pos, SNOW_TEMPERATURE, needed, cold);
 
                 double drift = 1 + cfg.driftStrength * (2 * SnowMath.driftNoise(salt, x, z, cfg.driftWavelength) - 1);
                 boolean canopy = topY > groundY;
                 int groundDelta = 0, canopyDelta = 0;
-                for (int y = mark.year(); y <= log.year; y++) {
-                    SnowMark.Totals to = log.totals(y);
-                    if (to == null) continue; // a year from before the log existed
-                    SnowMark.Totals from = y == mark.year() ? mark.totals() : SnowMark.EMPTY;
-                    groundDelta += layerDelta(salt, x, z, y, cold, from, to, drift * (canopy ? cfg.underTreeFactor : 1),
+                for (int k = 0; k < from.length; k++) {
+                    if (to[k] == null) continue; // unchanged since the mark
+                    int y = mark.year() + k;
+                    groundDelta += layerDelta(salt, x, z, y, cold, from[k], to[k], drift * (canopy ? cfg.underTreeFactor : 1),
                         cfg.maxLayers, snowFrom, meltFrom, snowTo, meltTo);
                     if (canopy && cfg.canopyMaxLayers > 0)
-                        canopyDelta += layerDelta(salt, x, z, y, cold, from, to, drift, cfg.canopyMaxLayers,
+                        canopyDelta += layerDelta(salt, x, z, y, cold, from[k], to[k], drift, cfg.canopyMaxLayers,
                             snowFrom, meltFrom, snowTo, meltTo);
                 }
                 changed |= apply(chunk, pos.set(x, groundY, z), groundDelta, cfg.maxLayers, changes);
@@ -200,7 +209,6 @@ public final class SnowUpdater {
     private static int layerDelta(long salt, int x, int z, int year, boolean[] cold, SnowMark.Totals from,
                                   SnowMark.Totals to, double snowFactor, int cap,
                                   double[] snowFrom, double[] meltFrom, double[] snowTo, double[] meltTo) {
-        if (from.sameAs(to)) return 0;
         for (int i = 0; i < 12; i++) {
             snowFrom[i] = cold[i] ? from.snow()[i] * snowFactor : 0;
             meltFrom[i] = cold[i] ? 0 : from.melt()[i];

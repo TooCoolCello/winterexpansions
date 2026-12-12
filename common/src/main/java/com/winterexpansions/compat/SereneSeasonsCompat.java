@@ -1,7 +1,9 @@
 package com.winterexpansions.compat;
 
+import com.winterexpansions.mixin.BiomeAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import sereneseasons.api.season.Season;
@@ -58,6 +60,26 @@ public final class SereneSeasonsCompat {
     public static float temperature(Level level, Season.SubSeason subSeason, Holder<Biome> biome, BlockPos pos) {
         if (biome.is(ModTags.Biomes.BLACKLISTED_BIOMES)) return SeasonHooks.getBiomeTemperature(level, biome, pos);
         return SeasonHooks.getBiomeTemperatureInSeason(subSeason, biome, pos);
+    }
+
+    /**
+     * {@code out[i]} = snow-year sub-season {@code i} is needed and {@link #temperature} there is below
+     * {@code threshold}: all 12 sub-seasons for one vanilla temperature lookup instead of 12 (the lookups were over
+     * half the snow updater's time). Mirrors {@code SeasonHooks.getBiomeTemperatureInSeason} of Serene Seasons
+     * 10.1.0.9: tropical, blacklisted and hot (base above 0.8) biomes keep the vanilla temperature, the rest add the
+     * sub-season's biomeTempAdjustment, clamped to [-0.5, 2]. A GameTest checks it against {@link #temperature} for
+     * every biome, so a change on Serene Seasons' side fails the gate.
+     */
+    public static void cold(Holder<Biome> biome, BlockPos pos, float threshold, boolean[] needed, boolean[] out) {
+        float t = ((BiomeAccessor) (Object) biome.value()).winterexpansions$getTemperature(pos);
+        boolean seasonal = biome.value().getBaseTemperature() <= 0.8F && !biome.is(ModTags.Biomes.TROPICAL_BIOMES)
+            && !biome.is(ModTags.Biomes.BLACKLISTED_BIOMES);
+        for (int i = 0; i < 12; i++) {
+            float ti = needed[i] && seasonal
+                ? Mth.clamp(t + ModConfig.seasons.getSeasonProperties(subSeasonAtSnowYearIndex(i)).biomeTempAdjustment(), -0.5F, 2.0F)
+                : t;
+            out[i] = needed[i] && ti < threshold;
+        }
     }
 
     /** Serene Seasons' melt chance per column per tick in a sub-season: melt_percent x melt_rolls / 256 (one random column per roll). */

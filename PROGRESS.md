@@ -54,3 +54,17 @@ Read by grep or from the bottom, never whole.
   Before it, `runGameTestServer` could not pass at all: with no tests the server stops with "No test functions were
   given!" and its JVM hangs.
 - Not done: Fabric wiring; SRM replacement (compat pass).
+
+## Phase 2b — Snow updater cost (D13)
+- Profiled the perf run with JFR (`JAVA_TOOL_OPTIONS=-XX:StartFlightRecording=...,jdk.ExecutionSample#period=1ms`; 10 ms
+  sampling caught 1 sample of ours). In `SnowUpdater.update`: temperature 56%, `getNoiseBiome` 18%, `Totals.sameAs` 13%,
+  snow maths about 5%.
+- Fix: one vanilla temperature lookup per column with SS's sub-season adjustment mirrored (`SereneSeasonsCompat.cold`),
+  `sameAs` once per year, biome lookup shared per 4x4x4 cell. New GameTest `coldmatchessereneseasons`: every biome x 12
+  sub-seasons x 3 heights against SS's own temperature. `gb test` OK, `:neoforge:1.21.1:runGameTestServer` 2/2 passed.
+- Perf run after (CPU at 71% from other programs, so only same-run ratios count), mean (p95) microseconds per tick:
+  winter ours 180 (534), vanilla 94, SRM 102, SS melt 0.8; spring ours 190 (536), vanilla 83, SS melt 102, SRM 74.
+  Ours / what it replaces: winter 2.2 -> 1.9, spring 1.6 -> 1.0. Catch-up per chunk 131 / 110 (ratio to vanilla about
+  unchanged: catch-up time is mostly block writes, not temperature).
+- `gb runGameTestServer` without a project path also runs Fabric's, which fails at start (GlitchCore needs
+  `net.jodah.typetools`, not on Fabric's run classpath); the gate is the NeoForge one until Fabric is wired.
