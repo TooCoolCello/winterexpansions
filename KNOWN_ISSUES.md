@@ -16,7 +16,8 @@ Each entry: the symptom in bold, the D number, what is known (numbers, when it h
 
 - (·) **Snow of 2 or more layers on medium ice stops it breaking on a landing** (D14): the fall ends on the snow, not the ice.
 - (·) **Ice columns are updated on every rotation pass** (D14): water columns within the freezing depth compute frost each
-  pass because the logged ticks change every tick. Not measured in the perf run yet.
+  pass because the logged ticks change every tick. Measured (D25): about 2 us more per chunk update where 3.5% of
+  columns are freezable water (25 vs 23 us), 20 us more per catch-up where 22% are (116 vs 96 us).
 - (·) **Mobs may keep an old path over ice that just changed** (D14): ice is written straight into the chunk, so the path
   finder's cached path types are not cleared.
 - (·) **Lake ice ignores light** (D14): vanilla only freezes water in block light below 10; ours freezes lit water too.

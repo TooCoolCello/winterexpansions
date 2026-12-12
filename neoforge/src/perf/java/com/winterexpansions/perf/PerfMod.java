@@ -56,6 +56,7 @@ public final class PerfMod {
         String[] seasons = {"MID_WINTER", "MID_SPRING"};
         int catchUpRadius = 5;      // per season, a fresh square far away is loaded and our catch-up timed
         int loadTimeoutSeconds = 300;
+        boolean iceAB = false;      // lake ice A/B: chunks with an odd x + z skip the ice step (so "ours" is no longer as in play)
     }
 
     private enum Phase { LOAD, WARMUP, MEASURE, CATCH_UP, DONE }
@@ -65,6 +66,10 @@ public final class PerfMod {
     public static final List<Long> oursTick = new ArrayList<>();
     public static boolean recordingLoads;
     public static final List<Long> oursLoad = new ArrayList<>();
+    // Lake ice A/B in one run (scenario iceAB): chunks with an odd x + z skip the ice step; each chunk update is timed by its half.
+    public static boolean iceAB;
+    public static final List<Long> updateIce = new ArrayList<>(), updateNoIce = new ArrayList<>();
+    public static long iceColumns, columns; // in the ice half: columns with water shallow enough to freeze, of all looked at
 
     private Scenario sc;
     private Phase phase = Phase.LOAD;
@@ -99,6 +104,7 @@ public final class PerfMod {
         try {
             Path file = Path.of(System.getProperty("winterexpansions.perf.scenario", "perf-scenario.json"));
             sc = new Gson().fromJson(Files.readString(file), Scenario.class);
+            iceAB = sc.iceAB;
             meltInChunk = Class.forName("sereneseasons.season.RandomUpdateHandler")
                 .getDeclaredMethod("meltInChunk", ChunkMap.class, LevelChunk.class, float.class);
             meltInChunk.setAccessible(true);
@@ -145,6 +151,7 @@ public final class PerfMod {
                     recording = true;
                     samples.clear();
                     oursTick.clear();
+                    clearIce();
                     return;
                 }
                 recording = false;
@@ -152,6 +159,7 @@ public final class PerfMod {
                 // a far square nobody loaded yet: its chunks have no mark, so each catches up the year so far on load
                 catchUp = square(4096 * (season + 1), sc.catchUpRadius);
                 oursLoad.clear();
+                clearIce();
                 recordingLoads = true;
                 catchUp.forEach(p -> level.setChunkForced(p.x, p.z, true));
                 phase = Phase.CATCH_UP;
@@ -164,6 +172,7 @@ public final class PerfMod {
                 }
                 recordingLoads = false;
                 line("ours, catch-up on load (per chunk)", oursLoad);
+                writeIce();
                 catchUp.forEach(p -> level.setChunkForced(p.x, p.z, false));
                 season++;
                 nextSeason(server, level);
@@ -269,6 +278,20 @@ public final class PerfMod {
     private void writeSeason(ServerLevel level) {
         line("ours (rotation + weather log)", oursTick);
         samples.forEach(this::line);
+        writeIce();
+    }
+
+    private static void clearIce() {
+        updateIce.clear();
+        updateNoIce.clear();
+        iceColumns = columns = 0;
+    }
+
+    private void writeIce() {
+        if (!iceAB) return;
+        line("  one chunk update, lake ice on", updateIce);
+        line("  one chunk update, lake ice off", updateNoIce);
+        report.append(String.format(Locale.ROOT, "    freezable water columns in the ice half: %d of %d%n", iceColumns, columns));
     }
 
     private void line(String name, List<Long> nanos) {

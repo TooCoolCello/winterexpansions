@@ -112,3 +112,6 @@ Read by grep or from the bottom, never whole.
   to common `gametest/SnowChecks`, one thin holder per loader; Fabric dev runs get GlitchCore's nested jars (typetools,
   night-config). `gb :fabric:1.21.1:runGameTestServer`: all 5 pass, as on NeoForge. Release jar's mixins carry
   intermediary names (no refmap needed).
+- Perf, D25: lake ice A/B in one run (scenario `iceAB`, checkerboard of chunks without the ice step). Per chunk update,
+  mean us, ice on vs off: rotation winter 25.3 / 23.3, spring 27.5 / 25.5 (3.5% of columns freezable water); catch-up
+  winter 115.8 / 95.8 (22% water), spring 66.8 / 67.3 (0.6%). Power plan Bitsum Highest Performance. Ice stays per pass.

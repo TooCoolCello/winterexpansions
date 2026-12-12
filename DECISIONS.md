@@ -321,3 +321,12 @@ whole (`winterexpansions:empty`). One holder for both would need one of them to 
 Fabric dev runs add GlitchCore's nested jars (typetools, night-config 3.6.7) to the run classpath, because Loom's dev
 runs do not load jar-in-jars of a remapped mod dependency; players' Fabric Loader does.
 Both loaders' GameTest runs pass all 5 tests.
+
+### D25 — Lake ice stays in every pass: its cost measured (the user, 2026-12-12: "lets do all 3"; D12, D14)
+The perf run times lake ice A/B in one run when its scenario says `iceAB`: chunks with an odd x + z get depth 0 for every
+column (no depth scan, frost, stage or writes), and each chunk update is timed into its half. Same ticks, same machine.
+Mean microseconds per chunk update, ice on vs off: rotation 25.3 vs 23.3 in mid winter and 27.5 vs 25.5 in mid spring,
+with 3.5% of the columns freezable water; catch-up on load 115.8 vs 95.8 in winter on a square with 22% water, and even in
+spring (0.6% water). So about 0.2-0.4 us per freezable column, about 60-90 us for a chunk that is all lake.
+Decision: keep updating ice on every pass. Rejected: updating ice only when its stage can change (a frost cache per
+chunk), because it would save about 2 us of a 25 us update on ordinary land and add state to save and sync.

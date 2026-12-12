@@ -60,6 +60,8 @@ user's global rules. A dedicated server with no players loads the square in `neo
 vanilla precipitation, Serene Seasons' melt and Snow Real Magic in the same ticks per season, plus our catch-up per loaded
 chunk, writes `neoforge/versions/1.21.1/run-perf/perf-results.txt` (microseconds per tick) and halts. Nothing touches the
 keyboard or mouse. Compare numbers within one run only (they swing 1.5-2x between runs).
+`"iceAB": true` in the scenario times lake ice A/B (D25): chunks with an odd x + z skip the ice step, and each chunk
+update is timed by its half. It changes "ours", so leave it off for the usual comparison.
 
 ## Far LoD client (dev only, D17)
 

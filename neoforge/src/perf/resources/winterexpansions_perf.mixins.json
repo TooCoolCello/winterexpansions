@@ -4,6 +4,7 @@
   "package": "com.winterexpansions.perf.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "SnowUpdaterIceMixin",
     "SnowUpdaterTimerMixin"
   ],
   "injectors": {
