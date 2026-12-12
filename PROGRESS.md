@@ -78,3 +78,5 @@ Read by grep or from the bottom, never whole.
   render right (thin on the surface, medium a half block with water showing, vanilla ice); a placed vanilla ice block
   melted in the test world's warm season, as Serene Seasons does.
 - Not done: Fabric wiring; ice cost in the perf run.
+- Snow on ice (D15, the user chose B): `SnowOnIceMixin`, `canHoldSnow` mirror, lake test checks the cap on ice.
+  `gb test` OK, GameTests 4/4.

@@ -37,4 +37,4 @@ OK: :neoforge:1.21.1:runGameTestServer (17s, 0 warnings). `gb test` OK. 4/4 Game
 - D5 check when it starts: does Voxy bake one cube per block (thin snow as full cubes)? Roxy classes take no mixins.
 
 ## Open questions for Carson
-- Solid lake ice is bare (snow cannot stand on vanilla ice). Keep bare (A) or let snow lie on it (B)?
+(none)

@@ -134,7 +134,7 @@ sub-seasons' logged ticks), stage for each, and only the difference is written (
   nothing). Player and worldgen ice is never touched; open water only freezes forward (to > from).
 - Thin and medium ice: one block each (`LakeIceBlock`, stage 2 or 8 px tall at the top of the block), the vanilla ice
   texture, translucent, always holding a water source (`getFluidState`), so water renders under them and a broken block
-  leaves water. Thin ice holds 1 snow layer, medium the normal cap; vanilla ice holds none (snow cannot stand on ice).
+  leaves water. Thin ice holds 1 snow layer, medium the normal cap; vanilla ice none (changed by D15).
 - Breaking, without the two D4 mixins: a living entity stepping on thin ice breaks it; medium ice shows vanilla break cracks
   while stood on (`destroyBlockProgress`, cleared by a scheduled tick) and breaks on a landing over 1.1 blocks of fall. Boats:
   thin ice has no collision for a boat (`EntityCollisionContext`) and breaks in `entityInside`, instead of a Boat tick mixin.
@@ -147,3 +147,11 @@ sub-seasons' logged ticks), stage for each, and only the difference is written (
 - Proof: GameTests `lakeicefreezesshallowfirstandthaws` (a 1-7 deep row: stages match `LakeIce.stage`, 1 deep solid, 7 deep
   open, bits set, placed ice kept; spring thaws all to water) and `thinicebreaksunderamob`; Eyes & Hands render of the three
   stages over water.
+
+### D15 — Snow lies on ice (the user, 2026-12-11: B, frozen lakes stay white)
+Vanilla lists ice in `snow_layer_cannot_survive_on`, so solid lake ice was a bare patch in the snow. `SnowOnIceMixin` wraps
+only the first tag check in `SnowLayerBlock.canSurvive` to let `Blocks.ICE` through, on both sides (the client keeps what the
+server keeps); packed ice, blue ice and barriers keep vanilla's rule. It applies to every ice block, player ice included: a
+rule the client must reach without the server's iced bits. `SnowUpdater.canHoldSnow` mirrors it. When lake ice thaws to water,
+`LakeIce.apply` removes the snow above it; at the medium stage it keeps the normal cap. Proof: `lakeicefreezesshallowfirstandthaws`
+now checks the cap on solid lake ice and placed ice, `canSurvive` true on ice, and no snow left once the ice thawed.

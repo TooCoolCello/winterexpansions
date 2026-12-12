@@ -17,7 +17,8 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.263 or newer, or Fabric
 - Grass stays green under snow instead of turning to dirt. (D11)
 - Lakes freeze from the shore inwards as winter goes on: first a thin sheet that breaks when anything stands on it
   (boats break through it too), then thicker ice that cracks under you and gives way if you land on it from a jump,
-  then solid ice. Deep water stays open. It all thaws in spring; ice you placed yourself is never touched. (D4, D14)
+  then solid ice that snow settles on. Deep water stays open. It all thaws in spring; ice you placed yourself is never touched. (D4, D14)
+- Snow can lie on ice (any ice block, not packed or blue ice). (D15)
 - One config file, `config/winterexpansions.json`; every key is listed in `CONFIG_REFERENCE.md`. (D6)
 
 ### Changed

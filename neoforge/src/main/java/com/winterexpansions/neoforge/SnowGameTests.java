@@ -106,6 +106,7 @@ public final class SnowGameTests {
             // a mark from after the log: treated as a fresh chunk, so no ice counts as there already
             for (LevelChunk c : chunks) WinterExpansions.marks().set(c, new SnowMark(log.year() + 1, SnowMark.EMPTY));
             for (int i = EARLY_WINTER; i < EARLY_SPRING; i++) log.now().ticks()[i] = 8 * 24000;
+            log.now().snow()[MID_WINTER] = 200; // always the cap where snow can lie
             for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);
             double[] temps = new double[12];
             for (int d = 1; d <= 7; d++) {
@@ -118,10 +119,15 @@ public final class SnowGameTests {
                 assertIce(helper, level, new BlockPos(d, top, 1), want);
             }
             helper.assertBlockPresent(Blocks.ICE, placed);
+            assertLayers(helper, new BlockPos(1, top + 1, 1), cfg.maxLayers, "snow on solid lake ice (D15)");
+            assertLayers(helper, placed.above(), cfg.maxLayers, "snow on placed ice (D15)");
+            BlockPos onIce = helper.absolutePos(placed.above()); // vanilla's own rule agrees: a neighbour update keeps it
+            helper.assertTrue(level.getBlockState(onIce).canSurvive(level, onIce), "snow on ice must survive (SnowOnIceMixin)");
 
             log.now().ticks()[EARLY_SPRING] = 8 * 24000;
             for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);
             for (int d = 1; d <= 7; d++) assertIce(helper, level, new BlockPos(d, top, 1), IceMath.NONE);
+            helper.assertBlockPresent(Blocks.AIR, new BlockPos(1, top + 1, 1)); // thawed: its snow goes with the ice
             helper.assertBlockPresent(Blocks.ICE, placed);
         } finally {
             restore(log, saved, chunks);

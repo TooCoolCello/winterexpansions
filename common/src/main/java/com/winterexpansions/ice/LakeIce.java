@@ -95,7 +95,7 @@ public final class LakeIce {
         int y = pos.getY();
         BlockState above = chunk.getBlockState(pos.setY(y + 1));
         if (above.is(Blocks.SNOW)) {
-            int keep = to == IceMath.THIN ? 1 : to == IceMath.MEDIUM ? 8 : 0;
+            int keep = to == IceMath.THIN ? 1 : to == IceMath.NONE ? 0 : 8;
             if (above.getValue(SnowLayerBlock.LAYERS) > keep)
                 SnowUpdater.set(chunk, pos, keep == 0 ? Blocks.AIR.defaultBlockState() : above.setValue(SnowLayerBlock.LAYERS, keep), changes);
         }

@@ -281,11 +281,11 @@ public final class SnowUpdater {
             changes.computeIfAbsent(chunk.getSectionIndex(pos.getY()), k -> new ShortOpenHashSet()).add(SectionPos.sectionRelativePos(pos));
     }
 
-    /** SnowLayerBlock.canSurvive, reading the chunk only (the column below is always in the same chunk). */
+    /** SnowLayerBlock.canSurvive with SnowOnIceMixin, reading the chunk only (the column below is always in the same chunk). */
     static boolean canHoldSnow(LevelChunk chunk, BlockPos pos) {
         BlockPos below = pos.below();
         BlockState ground = chunk.getBlockState(below);
-        if (ground.is(BlockTags.SNOW_LAYER_CANNOT_SURVIVE_ON)) return false;
+        if (ground.is(BlockTags.SNOW_LAYER_CANNOT_SURVIVE_ON) && !ground.is(Blocks.ICE)) return false;
         if (ground.is(BlockTags.SNOW_LAYER_CAN_SURVIVE_ON)) return true;
         return Block.isFaceFull(ground.getCollisionShape(chunk, below), Direction.UP)
             || ground.is(Blocks.SNOW) && ground.getValue(SnowLayerBlock.LAYERS) == 8;

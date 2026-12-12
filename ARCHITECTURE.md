@@ -31,7 +31,8 @@ The server decides all snow and ice. Clients only get what LoD adapters need to 
   Per column: ground and canopy heights, biome cold per sub-season (`compat/SereneSeasonsCompat.temperature`), drift noise,
   then the layer difference since the chunk's mark is added or taken (air and existing snow only).
 - Mixins (`common/mixin`): `ServerLevelSnowMixin` turns off vanilla precipitation snow, `SereneMeltMixin` turns off Serene
-  Seasons' pile removal (its ice melt stays, except on our lake ice, D14), `GrassUnderSnowMixin` keeps grass alive under snow (D11).
+  Seasons' pile removal (its ice melt stays, except on our lake ice, D14), `GrassUnderSnowMixin` keeps grass alive under snow (D11),
+  `SnowOnIceMixin` lets snow stand on ice (D15).
 - `compat/SereneSeasonsCompat` is the only class that touches Serene Seasons.
 
 ## 2b. Lake ice (D4, D14)
