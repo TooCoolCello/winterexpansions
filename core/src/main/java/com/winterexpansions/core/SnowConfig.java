@@ -17,10 +17,13 @@ public final class SnowConfig {
         String value();
     }
 
-    @Doc("Stop vanilla's precipitation snow (ServerLevel.tickPrecipitation): this mod places all snow. Freezing and cauldron filling stay vanilla.")
+    @Doc("Stop vanilla's precipitation snow (ServerLevel.tickPrecipitation): this mod places all snow. Cauldron filling stays vanilla.")
     public boolean replaceVanillaSnow = true;
 
-    @Doc("Stop Serene Seasons' random snow melt (RandomUpdateHandler.meltInChunk); its ice melt stays.")
+    @Doc("Stop vanilla's precipitation freezing (ServerLevel.tickPrecipitation): this mod freezes lakes in stages (D4).")
+    public boolean replaceVanillaFreeze = true;
+
+    @Doc("Stop Serene Seasons' random snow melt (RandomUpdateHandler.meltInChunk), and its ice melt on lake ice this mod froze.")
     public boolean replaceSereneSeasonsMelt = true;
 
     @Doc("Snowfall speed against vanilla's 1 layer per 4096 snowing ticks per column (at randomTickSpeed 3). 0.1 = snow builds over a whole winter.")
@@ -44,6 +47,21 @@ public final class SnowConfig {
     @Doc("Typical drift size in blocks.")
     public double driftWavelength = 24.0;
 
+    @Doc("Lake ice growth: blocks of frost depth per day per 1.0 of temperature below 0.15. Plains in winter (0.0): about 2 blocks per 8-day sub-season.")
+    public double iceFreezeRate = 1.7;
+
+    @Doc("Lake ice thaw: blocks of frost depth lost per day per 1.0 of temperature above 0.15.")
+    public double iceThawRate = 1.7;
+
+    @Doc("Deepest water that can freeze, in blocks. Deeper water (oceans, the middle of big lakes) stays open.")
+    public double iceDeepCap = 6.0;
+
+    @Doc("Up to this many blocks of random extra depth per column, so the ice edge is ragged instead of a contour line.")
+    public double iceEdgeJitter = 1.5;
+
+    @Doc("Frost depth, in blocks, from the ice edge to medium ice and again to solid ice.")
+    public double iceStageWidth = 1.0;
+
     @Doc("Server time per tick per dimension for updating loaded chunks, in microseconds.")
     public int tickBudgetMicros = 500;
 
@@ -61,6 +79,11 @@ public final class SnowConfig {
         driftWavelength = Math.max(1, driftWavelength);
         tickBudgetMicros = Math.max(0, tickBudgetMicros);
         chunkIntervalTicks = Math.max(1, chunkIntervalTicks);
+        iceFreezeRate = Math.max(0, iceFreezeRate);
+        iceThawRate = Math.max(0, iceThawRate);
+        iceDeepCap = Math.clamp(iceDeepCap, 0, 64);
+        iceEdgeJitter = Math.clamp(iceEdgeJitter, 0, 16);
+        iceStageWidth = Math.max(0.05, iceStageWidth);
         return this;
     }
 }

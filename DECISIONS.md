@@ -120,3 +120,30 @@ SS's own answer for every biome, every sub-season and three heights, so a formul
 years that moved are decided once per update, and columns in one 4x4x4 biome cell share the biome lookup.
 Not done: caching the cold mask per biome and height (vanilla's temperature has no x/z term at y 80 and below unless the biome
 is frozen), which would mirror more vanilla internals for the rest of the temperature cost.
+
+### D14 — Lake ice built (D4 as real code met it)
+Per column, in the same pass as the snow (`SnowUpdater`, catch-up and rotation): water depth, frost depth for the chunk's
+mark and for now (`LakeIce.frost`: last year's frost carried into this year, then `IceMath.frostDepth` over the 12
+sub-seasons' logged ticks), stage for each, and only the difference is written (`LakeIce.apply`), like snow (D10).
+- Depth: open water and thin ice read surface minus OCEAN_FLOOR (thin ice is not solid, so the heightmap goes through it);
+  under medium and vanilla ice, which block OCEAN_FLOOR, the column is counted down through water sources. Columns deeper
+  than `iceDeepCap + iceEdgeJitter` are skipped without a temperature lookup.
+- A fresh chunk (no mark, or a mark from a later year) takes its old stage as none, so frost carried over from last year
+  never counts as ice that was already there.
+- Ours: a column whose bit is set (vanilla ICE we placed), or any thin or medium ice block (they have no item and drop
+  nothing). Player and worldgen ice is never touched; open water only freezes forward (to > from).
+- Thin and medium ice: one block each (`LakeIceBlock`, stage 2 or 8 px tall at the top of the block), the vanilla ice
+  texture, translucent, always holding a water source (`getFluidState`), so water renders under them and a broken block
+  leaves water. Thin ice holds 1 snow layer, medium the normal cap; vanilla ice holds none (snow cannot stand on ice).
+- Breaking, without the two D4 mixins: a living entity stepping on thin ice breaks it; medium ice shows vanilla break cracks
+  while stood on (`destroyBlockProgress`, cleared by a scheduled tick) and breaks on a landing over 1.1 blocks of fall. Boats:
+  thin ice has no collision for a boat (`EntityCollisionContext`) and breaks in `entityInside`, instead of a Boat tick mixin.
+  Pathing: medium ice reports not pathfindable for LAND, which `WalkNodeEvaluator` reads before the fluid, so it is walkable
+  ground; thin ice stays WATER to the path finder (mobs that avoid water avoid it; one that walks in breaks it), instead of a
+  WalkNodeEvaluator mixin.
+- Vanilla freezing is off (`replaceVanillaFreeze`, a wrap on `Biome.shouldFreeze` in `tickPrecipitation`). Serene Seasons'
+  ice melt skips columns with our bit (a wrap on `IceBlock.melt` in `meltInChunk`) and still melts player and worldgen ice.
+  Vanilla's freezing needs block light below 10; ours reads no light (chunks load without it).
+- Proof: GameTests `lakeicefreezesshallowfirstandthaws` (a 1-7 deep row: stages match `LakeIce.stage`, 1 deep solid, 7 deep
+  open, bits set, placed ice kept; spring thaws all to water) and `thinicebreaksunderamob`; Eyes & Hands render of the three
+  stages over water.

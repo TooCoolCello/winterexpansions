@@ -24,9 +24,9 @@ public final class WeatherLog extends SavedData {
     /** Snow years since the log started; one year = EARLY_AUTUMN to LATE_SUMMER. */
     int year;
     /** The current year's totals, by snow-year sub-season index (0 = EARLY_AUTUMN). */
-    final SnowMark.Totals now = new SnowMark.Totals(new double[12], new double[12]);
+    final SnowMark.Totals now = new SnowMark.Totals();
     /** Every finished year's totals: a chunk unloaded for several years catches up through each. */
-    // ponytail: kept forever (192 bytes a year); prune to the oldest mark still saved if this ever matters.
+    // ponytail: kept forever (288 bytes a year); prune to the oldest mark still saved if this ever matters.
     final Int2ObjectOpenHashMap<SnowMark.Totals> past = new Int2ObjectOpenHashMap<>();
     private int lastIndex = -1;
 
@@ -45,8 +45,10 @@ public final class WeatherLog extends SavedData {
             year++;
             java.util.Arrays.fill(now.snow(), 0);
             java.util.Arrays.fill(now.melt(), 0);
+            java.util.Arrays.fill(now.ticks(), 0);
         }
         lastIndex = index;
+        now.ticks()[index]++;
         var cfg = WinterExpansions.config();
         if (level.isRaining()) {
             int speed = level.getGameRules().getInt(GameRules.RULE_RANDOMTICKING);
@@ -66,7 +68,7 @@ public final class WeatherLog extends SavedData {
     }
 
     /** The totals of a year as they are now (current or finished); null for a year the log never saw. */
-    SnowMark.Totals totals(int y) {
+    public SnowMark.Totals totals(int y) {
         return y == year ? now : past.get(y);
     }
 
@@ -92,7 +94,7 @@ public final class WeatherLog extends SavedData {
         SnowMark.Totals.fromTag(tag.getCompound("now"), log.now);
         for (Tag t : tag.getList("past", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) t;
-            log.past.put(c.getInt("year"), SnowMark.Totals.fromTag(c, new SnowMark.Totals(new double[12], new double[12])));
+            log.past.put(c.getInt("year"), SnowMark.Totals.fromTag(c, new SnowMark.Totals()));
         }
         return log;
     }

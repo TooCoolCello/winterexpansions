@@ -6,6 +6,17 @@ or minor. Newest section at the top. An entry is removed when it is fixed (the f
 
 Each entry: the symptom in bold, the D number, what is known (numbers, when it happens), and what was not checked.
 
+## Lake ice (DECISIONS D4, D14)
+
+- (!) **Fabric has no lake ice** (D14): the two ice blocks are registered on NeoForge only.
+- (·) **Snow of 2 or more layers on medium ice stops it breaking on a landing** (D14): the fall ends on the snow, not the ice.
+- (·) **Solid lake ice is bare of snow** (D14): vanilla snow cannot stand on ice, so the snow sheet stops at the solid stage.
+- (·) **Ice columns are updated on every rotation pass** (D14): water columns within the freezing depth compute frost each
+  pass because the logged ticks change every tick. Not measured in the perf run yet.
+- (·) **Mobs may keep an old path over ice that just changed** (D14): ice is written straight into the chunk, so the path
+  finder's cached path types are not cleared.
+- (·) **Lake ice ignores light** (D14): vanilla only freezes water in block light below 10; ours freezes lit water too.
+
 ## Snow everywhere (DECISIONS D8–D12)
 
 - (!) **Fabric does nothing yet** (D10): the Fabric entry point loads the config only; no chunk marks, events or mixins are

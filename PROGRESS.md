@@ -68,3 +68,13 @@ Read by grep or from the bottom, never whole.
   unchanged: catch-up time is mostly block writes, not temperature).
 - `gb runGameTestServer` without a project path also runs Fabric's, which fails at start (GlitchCore needs
   `net.jodah.typetools`, not on Fabric's run classpath); the gate is the NeoForge one until Fabric is wired.
+
+## Phase 3 — Lake ice (D4, D14)
+- Thin and medium ice blocks (vanilla ice texture, translucent, water inside), staged per column from frost depth in the
+  snow updater's pass, vanilla freezing off, Serene Seasons' ice melt skipped on our columns. D4's Boat and path finder
+  mixins were not needed (D14).
+- GameTests: `lakeicefreezesshallowfirstandthaws`, `thinicebreaksunderamob` (new `pond` template, 12x10x3). `gb test` OK,
+  `:neoforge:1.21.1:runGameTestServer` 4/4 passed. modelshot: both models ok. Eyes & Hands: the three stages over water
+  render right (thin on the surface, medium a half block with water showing, vanilla ice); a placed vanilla ice block
+  melted in the test world's warm season, as Serene Seasons does.
+- Not done: Fabric wiring; ice cost in the perf run.

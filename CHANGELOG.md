@@ -15,6 +15,9 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.263 or newer, or Fabric
   Chunks you were away from show the snow they missed as soon as they load. Needs Serene Seasons. (D3, D8, D9, D10)
 - Snow lies thinner under trees, and a thin layer rests on the leaves. (D10)
 - Grass stays green under snow instead of turning to dirt. (D11)
+- Lakes freeze from the shore inwards as winter goes on: first a thin sheet that breaks when anything stands on it
+  (boats break through it too), then thicker ice that cracks under you and gives way if you land on it from a jump,
+  then solid ice. Deep water stays open. It all thaws in spring; ice you placed yourself is never touched. (D4, D14)
 - One config file, `config/winterexpansions.json`; every key is listed in `CONFIG_REFERENCE.md`. (D6)
 
 ### Changed

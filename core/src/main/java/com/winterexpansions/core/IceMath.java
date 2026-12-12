@@ -15,14 +15,15 @@ public final class IceMath {
     /**
      * Frost depth after a sequence of periods (sub-seasons), each with one temperature and a length in ticks.
      *
+     * @param start           frost depth before the first period (what the year before left)
      * @param freezeTemp      temperature below which water freezes (vanilla: 0.15, same as snow)
      * @param freezePerTick   depth gained per tick per degree below freezeTemp
      * @param thawPerTick     depth lost per tick per degree above freezeTemp
      * @param cap             deepest water that can ever freeze
      */
-    public static double frostDepth(double[] temps, long[] ticks, int periods, double freezeTemp,
+    public static double frostDepth(double start, double[] temps, double[] ticks, int periods, double freezeTemp,
                                     double freezePerTick, double thawPerTick, double cap) {
-        double d = 0;
+        double d = start;
         for (int i = 0; i < periods; i++) {
             double delta = temps[i] - freezeTemp;
             d += delta < 0 ? -delta * freezePerTick * ticks[i] : -delta * thawPerTick * ticks[i];

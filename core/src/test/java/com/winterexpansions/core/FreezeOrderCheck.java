@@ -11,15 +11,15 @@ class FreezeOrderCheck {
     private static double frostAfter(double temp, long ticks, double start) {
         // Prefix of cold time to reach `start`, then the period itself.
         double[] temps = {-0.5, temp};
-        long[] t = {(long) (start / (0.65 * RATE)), ticks};
-        return IceMath.frostDepth(temps, t, 2, FREEZE_T, RATE, RATE, CAP);
+        double[] t = {start / (0.65 * RATE), ticks};
+        return IceMath.frostDepth(0, temps, t, 2, FREEZE_T, RATE, RATE, CAP);
     }
 
     @Test
     void shoreFreezesBeforeMiddle() {
         double[] temps = {-0.5};
         for (long ticks = 0; ticks < 200_000; ticks += 1000) {
-            double d = IceMath.frostDepth(temps, new long[] {ticks}, 1, FREEZE_T, RATE, RATE, CAP);
+            double d = IceMath.frostDepth(0, temps, new double[] {ticks}, 1, FREEZE_T, RATE, RATE, CAP);
             for (int depth = 1; depth < 10; depth++)
                 assertTrue(IceMath.stage(depth, d, 0, JITTER, WIDTH) <= IceMath.stage(depth - 1, d, 0, JITTER, WIDTH),
                     "deeper water has thicker ice at frost " + d);
@@ -46,7 +46,7 @@ class FreezeOrderCheck {
 
     @Test
     void pastTheCapNeverFreezes() {
-        double d = IceMath.frostDepth(new double[] {-2}, new long[] {Long.MAX_VALUE / 4}, 1, FREEZE_T, RATE, RATE, CAP);
+        double d = IceMath.frostDepth(0, new double[] {-2}, new double[] {1e12}, 1, FREEZE_T, RATE, RATE, CAP);
         assertEquals(CAP, d);
         assertEquals(IceMath.NONE, IceMath.stage(CAP, d, 0, JITTER, WIDTH));
         assertEquals(IceMath.NONE, IceMath.stage(CAP + 20, d, 0.9, 2, WIDTH));
@@ -65,8 +65,15 @@ class FreezeOrderCheck {
     }
 
     @Test
+    void aFrozenStartCarriesOver() {
+        // a year that never warms keeps the frost the year before left; a warm one takes it away
+        assertEquals(CAP, IceMath.frostDepth(CAP, new double[] {-0.5}, new double[] {1000}, 1, FREEZE_T, RATE, RATE, CAP));
+        assertEquals(0, IceMath.frostDepth(CAP, new double[] {0.8}, new double[] {1e6}, 1, FREEZE_T, RATE, RATE, CAP));
+    }
+
+    @Test
     void warmWaterNeverFreezes() {
-        double d = IceMath.frostDepth(new double[] {0.8, 0.3}, new long[] {1_000_000, 1_000_000}, 2, FREEZE_T, RATE, RATE, CAP);
+        double d = IceMath.frostDepth(0, new double[] {0.8, 0.3}, new double[] {1_000_000, 1_000_000}, 2, FREEZE_T, RATE, RATE, CAP);
         assertEquals(0, d);
     }
 }

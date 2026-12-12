@@ -2,18 +2,25 @@ package com.winterexpansions.neoforge;
 
 import com.winterexpansions.WinterExpansions;
 import com.winterexpansions.compat.SereneSeasonsCompat;
+import com.winterexpansions.core.IceMath;
 import com.winterexpansions.core.SnowConfig;
+import com.winterexpansions.ice.LakeIce;
+import com.winterexpansions.ice.LakeIceBlock;
 import com.winterexpansions.snow.SnowMark;
 import com.winterexpansions.snow.SnowUpdater;
 import com.winterexpansions.snow.WeatherLog;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
@@ -27,7 +34,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(WinterExpansions.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class SnowGameTests {
-    private static final int MID_WINTER = 4, MID_SPRING = 7; // snow-year indices (0 = EARLY_AUTUMN)
+    private static final int EARLY_WINTER = 3, MID_WINTER = 4, EARLY_SPRING = 6, MID_SPRING = 7; // snow-year indices (0 = EARLY_AUTUMN)
 
     @GameTest(template = "empty", skyAccess = true) // no barrier roof: the snow must reach the ground
     public static void snowLandsStaysDugAndMelts(GameTestHelper helper) {
@@ -66,27 +73,108 @@ public final class SnowGameTests {
             helper.assertBlockPresent(Blocks.AIR, leaves.above());
             helper.assertBlockPresent(Blocks.AIR, open.above());
         } finally {
-            System.arraycopy(saved.snow(), 0, log.now().snow(), 0, 12);
-            System.arraycopy(saved.melt(), 0, log.now().melt(), 0, 12);
-            WinterExpansions.marks().set(chunk, new SnowMark(log.year(), log.now().copy()));
+            restore(log, saved, Set.of(chunk));
         }
         helper.succeed();
     }
 
-    /** The one-lookup cold check gives Serene Seasons' own answer in every biome, sub-season and height band. */
-    @GameTest(template = "empty")
-    public static void coldMatchesSereneSeasons(GameTestHelper helper) {
+    /**
+     * Lake ice (D14): a cold winter freezes a row of ponds 1 to 7 blocks deep from the shallow end (1 deep: solid
+     * ice, 7 deep: open), every column at the stage its frost depth gives, and leaves player-placed ice alone; an
+     * early spring thaws all of it.
+     */
+    @GameTest(template = "pond", skyAccess = true)
+    public static void lakeIceFreezesShallowFirstAndThaws(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        boolean[] all = new boolean[12], cold = new boolean[12];
-        Arrays.fill(all, true);
+        SnowConfig cfg = WinterExpansions.config();
+        int top = 8; // pond surface; columns x = 1..7 are x deep, x = 9 is player ice on water
+        for (int x = 0; x <= 10; x++)
+            for (int z = 0; z <= 2; z++)
+                for (int y = 0; y <= top; y++) helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+        for (int d = 1; d <= 7; d++)
+            for (int y = top - d + 1; y <= top; y++) helper.setBlock(new BlockPos(d, y, 1), Blocks.WATER);
+        BlockPos placed = new BlockPos(9, top, 1);
+        helper.setBlock(placed.below(), Blocks.WATER);
+        helper.setBlock(placed, Blocks.ICE);
+        Set<LevelChunk> chunks = new HashSet<>();
+        for (int x = 0; x <= 10; x++) chunks.add(level.getChunkAt(helper.absolutePos(new BlockPos(x, top, 1))));
+
+        WeatherLog log = WeatherLog.of(level);
+        SnowMark.Totals saved = log.now().copy();
+        try {
+            clear(log.now());
+            // a mark from after the log: treated as a fresh chunk, so no ice counts as there already
+            for (LevelChunk c : chunks) WinterExpansions.marks().set(c, new SnowMark(log.year() + 1, SnowMark.EMPTY));
+            for (int i = EARLY_WINTER; i < EARLY_SPRING; i++) log.now().ticks()[i] = 8 * 24000;
+            for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);
+            double[] temps = new double[12];
+            for (int d = 1; d <= 7; d++) {
+                BlockPos p = helper.absolutePos(new BlockPos(d, top, 1));
+                SereneSeasonsCompat.temperatures(level.getNoiseBiome(p.getX() >> 2, (p.getY() + 1) >> 2, p.getZ() >> 2), p.above(), temps);
+                int want = LakeIce.stage(SnowUpdater.salt(level), p.getX(), p.getZ(), d,
+                    LakeIce.frost(log, log.year(), log.now(), temps, cfg), cfg);
+                if (d == 1 && want != IceMath.SOLID || d == 7 && want != IceMath.NONE)
+                    helper.fail("winter here is not cold enough for this test: " + d + " deep gives stage " + want, p);
+                assertIce(helper, level, new BlockPos(d, top, 1), want);
+            }
+            helper.assertBlockPresent(Blocks.ICE, placed);
+
+            log.now().ticks()[EARLY_SPRING] = 8 * 24000;
+            for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);
+            for (int d = 1; d <= 7; d++) assertIce(helper, level, new BlockPos(d, top, 1), IceMath.NONE);
+            helper.assertBlockPresent(Blocks.ICE, placed);
+        } finally {
+            restore(log, saved, chunks);
+        }
+        helper.succeed();
+    }
+
+    /** Thin lake ice gives way under anything living that lands on it, leaving its water. */
+    @GameTest(template = "empty", skyAccess = true)
+    public static void thinIceBreaksUnderAMob(GameTestHelper helper) {
+        BlockPos ice = new BlockPos(2, 2, 1);
+        for (int x = 1; x <= 3; x++)
+            for (int z = 0; z <= 2; z++)
+                for (int y = 1; y <= 2; y++) helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+        helper.setBlock(ice, LakeIceBlock.thin);
+        helper.spawn(EntityType.ZOMBIE, ice.above(2));
+        helper.succeedWhen(() -> helper.assertBlockPresent(Blocks.WATER, ice));
+    }
+
+    private static void assertIce(GameTestHelper helper, ServerLevel level, BlockPos rel, int stage) {
+        Block want = switch (stage) {
+            case IceMath.THIN -> LakeIceBlock.thin;
+            case IceMath.MEDIUM -> LakeIceBlock.medium;
+            case IceMath.SOLID -> Blocks.ICE;
+            default -> Blocks.WATER;
+        };
+        helper.assertBlockPresent(want, rel);
+        BlockPos p = helper.absolutePos(rel);
+        SnowMark mark = WinterExpansions.marks().get(level.getChunkAt(p));
+        if (SnowMark.isIced(mark.iced(), p.getX() & 15, p.getZ() & 15) != (stage != IceMath.NONE))
+            helper.fail("iced bit wrong for stage " + stage, rel);
+    }
+
+    private static void restore(WeatherLog log, SnowMark.Totals saved, Set<LevelChunk> chunks) {
+        System.arraycopy(saved.snow(), 0, log.now().snow(), 0, 12);
+        System.arraycopy(saved.melt(), 0, log.now().melt(), 0, 12);
+        System.arraycopy(saved.ticks(), 0, log.now().ticks(), 0, 12);
+        for (LevelChunk c : chunks) WinterExpansions.marks().set(c, new SnowMark(log.year(), log.now().copy()));
+    }
+
+    /** The one-lookup temperatures are Serene Seasons' own, in every biome, sub-season and height band. */
+    @GameTest(template = "empty")
+    public static void temperaturesMatchSereneSeasons(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        double[] temps = new double[12];
         int checked = 0;
         for (Holder<Biome> biome : level.registryAccess().registryOrThrow(Registries.BIOME).holders().toList()) {
             for (BlockPos pos : new BlockPos[] {new BlockPos(5, 64, -7), new BlockPos(-300, 100, 41), new BlockPos(77, 200, 1200)}) {
-                SereneSeasonsCompat.cold(biome, pos, 0.15F, all, cold);
+                SereneSeasonsCompat.temperatures(biome, pos, temps);
                 for (int i = 0; i < 12; i++) {
-                    boolean expected = SereneSeasonsCompat.temperature(level, SereneSeasonsCompat.subSeasonAtSnowYearIndex(i), biome, pos) < 0.15F;
-                    if (cold[i] != expected)
-                        helper.fail(biome.getRegisteredName() + " at " + pos.toShortString() + ", sub-season " + i + ": cold " + cold[i] + ", Serene Seasons " + expected);
+                    float expected = SereneSeasonsCompat.temperature(level, SereneSeasonsCompat.subSeasonAtSnowYearIndex(i), biome, pos);
+                    if (temps[i] != expected)
+                        helper.fail(biome.getRegisteredName() + " at " + pos.toShortString() + ", sub-season " + i + ": " + temps[i] + ", Serene Seasons " + expected);
                     checked++;
                 }
             }
@@ -98,6 +186,7 @@ public final class SnowGameTests {
     private static void clear(SnowMark.Totals t) {
         Arrays.fill(t.snow(), 0);
         Arrays.fill(t.melt(), 0);
+        Arrays.fill(t.ticks(), 0);
     }
 
     private static void assertLayers(GameTestHelper helper, BlockPos pos, int layers, String where) {

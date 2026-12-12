@@ -5,8 +5,9 @@ File: `config/winterexpansions.json` (comments allowed). Read when the server st
 
 | Key | Default | What it does |
 |---|---|---|
-| `replaceVanillaSnow` | `true` | Stop vanilla's precipitation snow (ServerLevel.tickPrecipitation): this mod places all snow. Freezing and cauldron filling stay vanilla. |
-| `replaceSereneSeasonsMelt` | `true` | Stop Serene Seasons' random snow melt (RandomUpdateHandler.meltInChunk); its ice melt stays. |
+| `replaceVanillaSnow` | `true` | Stop vanilla's precipitation snow (ServerLevel.tickPrecipitation): this mod places all snow. Cauldron filling stays vanilla. |
+| `replaceVanillaFreeze` | `true` | Stop vanilla's precipitation freezing (ServerLevel.tickPrecipitation): this mod freezes lakes in stages (D4). |
+| `replaceSereneSeasonsMelt` | `true` | Stop Serene Seasons' random snow melt (RandomUpdateHandler.meltInChunk), and its ice melt on lake ice this mod froze. |
 | `rateScale` | `0.1` | Snowfall speed against vanilla's 1 layer per 4096 snowing ticks per column (at randomTickSpeed 3). 0.1 = snow builds over a whole winter. |
 | `meltScale` | `1.0` | Melt speed against Serene Seasons' melt_percent x melt_rolls of the sub-season. |
 | `maxLayers` | `4` | Most snow layers on open ground (1-8). |
@@ -14,5 +15,10 @@ File: `config/winterexpansions.json` (comments allowed). Read when the server st
 | `underTreeFactor` | `0.35` | Snowfall on the ground under leaves, as a share of open ground. |
 | `driftStrength` | `0.5` | How much drifts change snowfall: each column gets 1 +- this (0 = flat). |
 | `driftWavelength` | `24.0` | Typical drift size in blocks. |
+| `iceFreezeRate` | `1.7` | Lake ice growth: blocks of frost depth per day per 1.0 of temperature below 0.15. Plains in winter (0.0): about 2 blocks per 8-day sub-season. |
+| `iceThawRate` | `1.7` | Lake ice thaw: blocks of frost depth lost per day per 1.0 of temperature above 0.15. |
+| `iceDeepCap` | `6.0` | Deepest water that can freeze, in blocks. Deeper water (oceans, the middle of big lakes) stays open. |
+| `iceEdgeJitter` | `1.5` | Up to this many blocks of random extra depth per column, so the ice edge is ragged instead of a contour line. |
+| `iceStageWidth` | `1.0` | Frost depth, in blocks, from the ice edge to medium ice and again to solid ice. |
 | `tickBudgetMicros` | `500` | Server time per tick per dimension for updating loaded chunks, in microseconds. |
 | `chunkIntervalTicks` | `100` | A loaded chunk is brought up to date at most once per this many ticks. |

@@ -2,8 +2,11 @@ package com.winterexpansions.snow;
 
 import com.winterexpansions.WinterExpansions;
 import com.winterexpansions.compat.SereneSeasonsCompat;
+import com.winterexpansions.core.IceMath;
 import com.winterexpansions.core.SnowConfig;
 import com.winterexpansions.core.SnowMath;
+import com.winterexpansions.ice.LakeIce;
+import com.winterexpansions.ice.LakeIceBlock;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
@@ -130,13 +133,16 @@ public final class SnowUpdater {
         ChunkMarks marks = WinterExpansions.marks();
         SnowMark mark = marks.get(chunk);
         // A chunk without a mark (new, or from before this mod) starts from the beginning of the current year, so it
-        // matches its neighbours instead of showing a bare patch.
-        if (mark == null) mark = new SnowMark(log.year, SnowMark.EMPTY);
-        if (mark.year() == log.year && mark.totals().sameAs(log.now)) return;
-        if (mark.year() > log.year) mark = new SnowMark(log.year, SnowMark.EMPTY); // log was reset: start over
+        // matches its neighbours instead of showing a bare patch. Its lakes start open (no ice stage at the mark): the
+        // frost carried over from last year would otherwise count as ice already there.
+        boolean fresh = mark == null || mark.year() > log.year; // later than the log: the log was reset, start over
+        if (fresh) mark = new SnowMark(log.year, SnowMark.EMPTY);
 
         SnowConfig cfg = WinterExpansions.config();
         long salt = salt(level);
+        long[] iced = mark.iced().clone();
+        int maxDepth = LakeIce.maxDepth(cfg);
+        double[] temps = new double[12];
         boolean[] cold = new boolean[12];
         double[] snowFrom = new double[12], meltFrom = new double[12], snowTo = new double[12], meltTo = new double[12];
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -146,14 +152,16 @@ public final class SnowUpdater {
         // Sub-seasons with no snow and no melt logged in any year of the range need no temperature (the costly part):
         // their totals are 0 whether the column is cold or not.
         boolean[] needed = new boolean[12];
-        // Years whose totals moved since the mark, decided once here rather than per column.
+        // Years whose snow totals moved since the mark, decided once here rather than per column.
         SnowMark.Totals[] from = new SnowMark.Totals[log.year - mark.year() + 1], to = new SnowMark.Totals[from.length];
+        boolean snowMoved = false;
         for (int y = mark.year(); y <= log.year; y++) {
             SnowMark.Totals t = log.totals(y); // null: a year from before the log existed
             SnowMark.Totals f = y == mark.year() ? mark.totals() : SnowMark.EMPTY;
-            if (t == null || f.sameAs(t)) continue;
+            if (t == null || f.sameSnow(t)) continue;
             from[y - mark.year()] = f;
             to[y - mark.year()] = t;
+            snowMoved = true;
             for (int i = 0; i < 12; i++) needed[i] |= t.snow()[i] != 0 || t.melt()[i] != 0;
         }
         long biomeCell = Long.MAX_VALUE; // columns in one 4x4x4 biome cell share the lookup
@@ -171,7 +179,24 @@ public final class SnowUpdater {
                     biome = chunk.getNoiseBiome(x >> 2, groundY >> 2, z >> 2);
                 }
                 if (!biome.value().hasPrecipitation()) continue;
-                SereneSeasonsCompat.cold(biome, pos, SNOW_TEMPERATURE, needed, cold);
+                boolean looked = false; // temps filled for this column
+
+                // Ice first: the snow below then lands on (or stays off) the ice as it is now.
+                BlockState surface = chunk.getBlockState(pos.set(x, groundY - 1, z));
+                int depth = LakeIce.depth(chunk, pos, surface, SnowMark.isIced(iced, lx, lz), maxDepth);
+                int groundCap = cfg.maxLayers;
+                if (depth > 0 && depth < maxDepth) { // deeper never freezes: stage NONE at both ends
+                    SereneSeasonsCompat.temperatures(biome, pos.set(x, groundY, z), temps);
+                    looked = true;
+                    int was = fresh ? IceMath.NONE
+                        : LakeIce.stage(salt, x, z, depth, LakeIce.frost(log, mark.year(), mark.totals(), temps, cfg), cfg);
+                    int now = LakeIce.stage(salt, x, z, depth, LakeIce.frost(log, log.year, log.now, temps, cfg), cfg);
+                    changed |= LakeIce.apply(chunk, pos.set(x, groundY - 1, z), surface, was, now, iced, lx, lz, changes);
+                    if (now == IceMath.THIN && chunk.getBlockState(pos).getBlock() == LakeIceBlock.thin) groundCap = Math.min(1, groundCap);
+                }
+                if (!snowMoved) continue;
+                if (!looked) SereneSeasonsCompat.temperatures(biome, pos.set(x, groundY, z), temps);
+                for (int i = 0; i < 12; i++) cold[i] = needed[i] && temps[i] < SNOW_TEMPERATURE;
 
                 double drift = 1 + cfg.driftStrength * (2 * SnowMath.driftNoise(salt, x, z, cfg.driftWavelength) - 1);
                 boolean canopy = topY > groundY;
@@ -180,16 +205,16 @@ public final class SnowUpdater {
                     if (to[k] == null) continue; // unchanged since the mark
                     int y = mark.year() + k;
                     groundDelta += layerDelta(salt, x, z, y, cold, from[k], to[k], drift * (canopy ? cfg.underTreeFactor : 1),
-                        cfg.maxLayers, snowFrom, meltFrom, snowTo, meltTo);
+                        groundCap, snowFrom, meltFrom, snowTo, meltTo);
                     if (canopy && cfg.canopyMaxLayers > 0)
                         canopyDelta += layerDelta(salt, x, z, y, cold, from[k], to[k], drift, cfg.canopyMaxLayers,
                             snowFrom, meltFrom, snowTo, meltTo);
                 }
-                changed |= apply(chunk, pos.set(x, groundY, z), groundDelta, cfg.maxLayers, changes);
+                changed |= apply(chunk, pos.set(x, groundY, z), groundDelta, groundCap, changes);
                 if (canopy) changed |= apply(chunk, pos.set(x, topY, z), canopyDelta, cfg.canopyMaxLayers, changes);
             }
         }
-        marks.set(chunk, new SnowMark(log.year, log.now.copy()));
+        marks.set(chunk, new SnowMark(log.year, log.now.copy(), iced));
         chunk.setUnsaved(true); // the mark changed even where no block did
         if (changed && live) send(level, chunk, changes);
     }
@@ -250,7 +275,7 @@ public final class SnowUpdater {
     }
 
     /** @param changes where a live chunk's changes are collected for its players; null while the chunk loads */
-    private static void set(LevelChunk chunk, BlockPos pos, BlockState state, Int2ObjectOpenHashMap<ShortSet> changes) {
+    public static void set(LevelChunk chunk, BlockPos pos, BlockState state, Int2ObjectOpenHashMap<ShortSet> changes) {
         chunk.setBlockState(pos, state, false);
         if (changes != null)
             changes.computeIfAbsent(chunk.getSectionIndex(pos.getY()), k -> new ShortOpenHashSet()).add(SectionPos.sectionRelativePos(pos));

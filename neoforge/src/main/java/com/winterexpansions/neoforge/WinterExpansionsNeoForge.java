@@ -1,6 +1,8 @@
 package com.winterexpansions.neoforge;
 
 import com.winterexpansions.WinterExpansions;
+import com.winterexpansions.core.IceMath;
+import com.winterexpansions.ice.LakeIceBlock;
 import com.winterexpansions.snow.ChunkMarks;
 import com.winterexpansions.snow.SnowMark;
 import com.winterexpansions.snow.SnowUpdater;
@@ -25,9 +27,17 @@ public final class WinterExpansionsNeoForge {
     /** Each chunk's snow mark (D3), saved with the chunk. The default is never used: absent means "not marked yet". */
     private static final Supplier<AttachmentType<SnowMark>> SNOW_MARK = ATTACHMENTS.register("snow_mark",
         () -> AttachmentType.builder(() -> new SnowMark(0, SnowMark.EMPTY)).serialize(SnowMark.CODEC).build());
+    /** The lake ice stages under vanilla ice (D4). No items: only the ice updater places them. */
+    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(WinterExpansions.MOD_ID);
+
+    static {
+        BLOCKS.register("thin_ice", () -> LakeIceBlock.thin = new LakeIceBlock(IceMath.THIN, LakeIceBlock.iceProperties()));
+        BLOCKS.register("medium_ice", () -> LakeIceBlock.medium = new LakeIceBlock(IceMath.MEDIUM, LakeIceBlock.iceProperties()));
+    }
 
     public WinterExpansionsNeoForge(IEventBus modBus) {
         ATTACHMENTS.register(modBus);
+        BLOCKS.register(modBus);
         WinterExpansions.init(FMLPaths.CONFIGDIR.get(), new ChunkMarks() {
             @Override
             public SnowMark get(LevelChunk chunk) {
