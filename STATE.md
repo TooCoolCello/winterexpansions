@@ -16,6 +16,9 @@ OK: :neoforge:1.21.1:runGameTestServer (16s, 0 warnings). `gb build` OK. Pushed 
   `neoforge/versions/1.21.1/run-lod/eyes/shots/dh_far_snow.png`.
 - D22: DH full pass 381 s to 82.6 s (layout stops over the highest solid block; writes overlap reads, 4 queued).
   JFR on the live game: `jcmd <pid> JFR.start settings=profile duration=150s filename=...` (JDK 25 bin).
+- Cost, measured in one run (vsync off, superflat): FPS 236 idle, 235 during a pass. Game CPU 1.8 cores idle,
+  4.35 during the 31 s winter pass. After the join pass, one "new data" pass re-read all 12,490 sections
+  (27.6 s, 0 changed): probably our own writes fed back through DH's save listener.
 
 ## Next up
 1. If Carson wants it: a radius cap or more speed in `DistantHorizonsCompat.Pass` (left: DH reads, `LodColumn`).
@@ -35,4 +38,4 @@ OK: :neoforge:1.21.1:runGameTestServer (16s, 0 warnings). `gb build` OK. Pushed 
 - Keep Stonecutter's active version `1.21.1` when committing.
 
 ## Open questions for Carson
-- DH full pass now 82.6 s (was 381 s). Good enough, or cap our pass radius too?
+- DH pass: 0 FPS cost, about 2.5 cores while it runs. Good enough, cap the radius, or also skip the 27 s re-read?
