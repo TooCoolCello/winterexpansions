@@ -16,8 +16,7 @@ OK: build (6s, 0 warnings). Gate green: test, NeoForge, Fabric, SRM GameTests. P
 - D29 packed paths: `mixin/SnowTrampleMixin` -> `SnowUpdater.trample`, config `packChance` 0.2. Server only.
 
 ## Next up
-1. If Carson wants paths on far LoDs: sync packed columns per chunk; start in `snow/SnowSync.java`, `snow/LodColumn.java`.
-2. Else Carson picks the next item.
+1. Carson picks the next item. Paths stay server-only (Carson: A, D29).
 
 ## Traps & decisions
 - Gate: `gb test`, `gb :neoforge:1.21.1:runGameTestServer`, `gb :fabric:1.21.1:runGameTestServer`,
@@ -34,5 +33,4 @@ OK: build (6s, 0 warnings). Gate green: test, NeoForge, Fabric, SRM GameTests. P
 - Keep Stonecutter's active version `1.21.1` when committing.
 
 ## Open questions for Carson
-- Packed paths on far LoDs (needs syncing packed columns), or server-only as now?
 - Saved configs keep old `maxLayers` 4: reset to the new default 8 for peaks?

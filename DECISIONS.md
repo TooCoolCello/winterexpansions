@@ -406,3 +406,4 @@ client. Paths lie where players are, mostly inside the normal view distance. Bro
 spring melt could clear every column. It now uses deep snow and no spring melt (mid-winter melt still crosses the codec)
 and asks only that some column holds snow. Check: GameTest `footstepsPackSnow` (a mob shuffling on 6 layers presses its
 column to 1; the columns beside it keep 6), green with and without SRM.
+The user chose server-only paths (2026-12-12: "A"): far LoDs show unpacked snow; no packed-column sync.

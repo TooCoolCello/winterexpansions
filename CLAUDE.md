@@ -141,3 +141,4 @@ name it. Do not replace it silently with guesswork.
 - 2026-11-29 Far LoDs show the exact snow, not a tint; close to live is enough (D5)
 - 2026-11-29 Ice: no new textures, vanilla ice texture on all stages (D4)
 - 2026-11-29 Private GitHub repo
+- 2026-12-12 Packed paths are server-only: far LoDs show unpacked snow (D29)
