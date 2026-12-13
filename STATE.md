@@ -33,4 +33,4 @@ OK: build (6s, 0 warnings). Gate green: test, NeoForge, Fabric, SRM GameTests. P
 - Keep Stonecutter's active version `1.21.1` when committing.
 
 ## Open questions for Carson
-- Saved configs keep old `maxLayers` 4: reset to the new default 8 for peaks?
+- What next: in-game look at D27-D29, release prep, or a second Minecraft version?
