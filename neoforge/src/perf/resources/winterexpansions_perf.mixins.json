@@ -3,8 +3,10 @@
   "minVersion": "0.8",
   "package": "com.winterexpansions.perf.mixin",
   "compatibilityLevel": "JAVA_21",
+  "plugin": "com.winterexpansions.perf.mixin.PerfMixinPlugin",
   "mixins": [
     "SnowUpdaterIceMixin",
+    "SnowUpdaterSplitMixin",
     "SnowUpdaterTimerMixin"
   ],
   "injectors": {

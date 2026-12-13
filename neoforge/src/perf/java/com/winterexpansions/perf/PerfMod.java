@@ -70,6 +70,59 @@ public final class PerfMod {
     public static boolean iceAB;
     public static final List<Long> updateIce = new ArrayList<>(), updateNoIce = new ArrayList<>();
     public static long iceColumns, columns; // in the ice half: columns with water shallow enough to freeze, of all looked at
+    // -PperfSplit (SnowUpdaterSplitMixin): nanoseconds and calls of each timed call inside the rotation's chunk updates.
+    private static final Map<String, long[]> SPLIT = new LinkedHashMap<>();
+
+    public static void split(String name, long start) {
+        if (!recording) return;
+        long[] v = SPLIT.computeIfAbsent(name, k -> new long[3]);
+        long t = System.nanoTime() - start;
+        v[0] += t;
+        v[1]++;
+        v[2] = Math.max(v[2], t);
+    }
+
+    // -PperfSplit: a watchdog logs the server thread's stack once when one SnowUpdater.tick runs past 5 ms, and the GC
+    // time spent inside that tick, to tell our own code from a collector pause.
+    private static volatile long slowStart;
+    private static volatile Thread slowThread;
+    private static long slowGc;
+
+    private static long gcMillis() {
+        long t = 0;
+        for (var gc : java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()) t += Math.max(0, gc.getCollectionTime());
+        return t;
+    }
+
+    public static void slowHead() {
+        if (slowThread == null) {
+            Thread server = Thread.currentThread();
+            slowThread = server;
+            Thread dog = new Thread(() -> {
+                long seen = 0;
+                while (true) {
+                    try { Thread.sleep(1); } catch (InterruptedException e) { return; }
+                    long s = slowStart;
+                    if (s != 0 && s != seen && System.nanoTime() - s > 5_000_000L) {
+                        seen = s;
+                        StringBuilder b = new StringBuilder("slow SnowUpdater.tick, server thread now:");
+                        for (StackTraceElement e : server.getStackTrace()) b.append("\n    at ").append(e);
+                        LOG.warn(b.toString());
+                    }
+                }
+            }, "winterexpansions_perf watchdog");
+            dog.setDaemon(true);
+            dog.start();
+        }
+        slowGc = gcMillis();
+        slowStart = System.nanoTime();
+    }
+
+    public static void slowReturn() {
+        long t = System.nanoTime() - slowStart;
+        slowStart = 0;
+        if (t > 5_000_000L) LOG.warn("slow SnowUpdater.tick: {} ms, GC inside it {} ms, recording {}", t / 1_000_000, gcMillis() - slowGc, recording);
+    }
 
     private Scenario sc;
     private Phase phase = Phase.LOAD;
@@ -279,9 +332,15 @@ public final class PerfMod {
         line("ours (rotation + weather log)", oursTick);
         samples.forEach(this::line);
         writeIce();
+        long[] whole = SPLIT.get("update (whole)");
+        if (whole == null) return;
+        report.append(String.format(Locale.ROOT, "  inside one chunk update (%d updates, timer cost included):%n", whole[1]));
+        SPLIT.forEach((name, v) -> report.append(String.format(Locale.ROOT, "    %-30s %7.1f us  %6.1f calls  %6.0f ns a call  max %9.1f us%n",
+            name, v[0] / 1000.0 / whole[1], v[1] / (double) whole[1], v[0] / (double) v[1], v[2] / 1000.0)));
     }
 
     private static void clearIce() {
+        SPLIT.clear();
         updateIce.clear();
         updateNoIce.clear();
         iceColumns = columns = 0;

@@ -440,3 +440,23 @@ from side is 0, not the carry, and it is caught up even before this year has log
 Check: unit test `lastYearsSnowMeltsThisYear`; GameTest `snowLeftLastYearMeltsNextSpring` (a winter with no summer, then
 a new year: a fresh chunk and its far LoD show the cap, and the next spring melts it), in its own batch because it moves
 the shared log on a year. Green on both loaders and with SRM.
+
+### D32 — Snow's server cost: exact speedups, and no chunk loads from Snow Real Magic spots (the user, 2026-12-12: "lets go through 4"; D12, D13, D26)
+Split timing (`-PperfSplit`, below) showed where a chunk update's time went. Three changes, each giving the same layers
+bit for bit (the server and far LoD clients must agree):
+- Temperatures go through `Biome.getHeightAdjustedTemperature` (an invoker), not `getTemperature`: its 1024-entry
+  per-thread cache always misses on a sweep over whole chunks, and the miss cost most of the lookup (about 190 to 45 ns).
+- Serene Seasons' 12 temperature adjustments are read once per chunk update, and a biome's "seasonal" check once per
+  biome cell, not once per column.
+- `SnowMath.layers` skips the snowfall draw for a column already at its cap and the melt draw for a bare one: both
+  would be clamped away.
+The winter stall of about 100 ms in one tick was a chunk loaded from disk on the server thread: a live Snow Real Magic
+spot goes through the level, SRM's block entity calls `setChanged`, and vanilla's comparator check
+(`Level.updateNeighbourForOutputSignal`) reads two blocks out on each side, the second without a loaded check. At the
+edge of the loaded area that loaded the next chunk (which then ran our `onChunkLoad` inside the update). `srm()` now
+skips a spot whose chunks two blocks out on either axis are not loaded; that spot loses that one change (it lags by it
+until the thaw takes it to 0). Queuing it until the neighbour loads is the upgrade if anyone notices.
+Perf run (same run, microseconds per tick over 441 chunks, winter / spring): ours 380 / 351 before, 240 / 215 after;
+vanilla snow 94 / 85, Serene Seasons' melt in spring 110. Ours is now about 2.5x vanilla snow, and in spring about
+vanilla snow plus Serene Seasons' melt, which ours replaces. Winter max tick 108 ms before, 1.5 ms after.
+`chunkIntervalTicks` stays 100 (200 would halve it again; a design choice for the user).

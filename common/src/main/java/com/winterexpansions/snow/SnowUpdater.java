@@ -195,6 +195,8 @@ public final class SnowUpdater {
         }
         long biomeCell = Long.MAX_VALUE; // columns in one 4x4x4 biome cell share the lookup
         Holder<Biome> biome = null;
+        boolean seasonal = false; // the biome's, looked up with it
+        float[] adjust = SereneSeasonsCompat.adjustments(); // once per chunk, not per column (D32)
 
         for (int lx = 0; lx < 16; lx++) {
             for (int lz = 0; lz < 16; lz++) {
@@ -206,6 +208,7 @@ public final class SnowUpdater {
                 if (cell != biomeCell) {
                     biomeCell = cell;
                     biome = chunk.getNoiseBiome(x >> 2, groundY >> 2, z >> 2);
+                    seasonal = SereneSeasonsCompat.seasonal(biome);
                 }
                 if (!biome.value().hasPrecipitation()) continue;
                 boolean looked = false; // temps filled for this column
@@ -215,7 +218,7 @@ public final class SnowUpdater {
                 int depth = LakeIce.depth(chunk, pos, surface, SnowMark.isIced(iced, lx, lz), maxDepth);
                 int groundCap = groundCap(salt, x, z, groundY, cfg);
                 if (depth > 0 && depth < maxDepth) { // deeper never freezes: stage NONE at both ends
-                    SereneSeasonsCompat.temperatures(biome, pos.set(x, groundY, z), temps);
+                    SereneSeasonsCompat.temperatures(biome, seasonal, adjust, pos.set(x, groundY, z), temps);
                     looked = true;
                     int was = fresh ? IceMath.NONE
                         : LakeIce.stage(salt, x, z, depth, LakeIce.frost(log, mark.year(), mark.totals(), temps, cfg), cfg);
@@ -226,7 +229,7 @@ public final class SnowUpdater {
                     if (now == IceMath.THIN && chunk.getBlockState(pos).getBlock() == LakeIceBlock.thin) groundCap = Math.min(1, groundCap);
                 }
                 if (!snowMoved) continue;
-                if (!looked) SereneSeasonsCompat.temperatures(biome, pos.set(x, groundY, z), temps);
+                if (!looked) SereneSeasonsCompat.temperatures(biome, seasonal, adjust, pos.set(x, groundY, z), temps);
 
                 double drift = drift(salt, x, z, cfg);
                 boolean canopy = topY > groundY;
@@ -410,6 +413,15 @@ public final class SnowUpdater {
     /** One Snow Real Magic spot through the level (live chunks only), with the snowy grass below it. */
     private static boolean srm(ServerLevel level, LevelChunk chunk, BlockPos pos, int delta, int cap,
                                Int2ObjectOpenHashMap<ShortSet> changes) {
+        // SRM's block entity calls setChanged, whose comparator check reads up to two blocks out on each side through the
+        // level: a chunk there that is not loaded would be loaded from disk on the server thread, a 100 ms stall (D32).
+        // ponytail: such a spot (at the edge of the loaded area) loses this change and lags by it until the thaw takes it to
+        // 0; queue it until the neighbour loads if players ever notice
+        var chunks = level.getChunkSource();
+        int cx = pos.getX() >> 4, cz = pos.getZ() >> 4;
+        if (chunks.getChunkNow((pos.getX() - 2) >> 4, cz) == null || chunks.getChunkNow((pos.getX() + 2) >> 4, cz) == null
+            || chunks.getChunkNow(cx, (pos.getZ() - 2) >> 4) == null || chunks.getChunkNow(cx, (pos.getZ() + 2) >> 4) == null)
+            return false;
         int layers = SnowRealMagicCompat.apply(level, pos, delta, cap);
         if (layers < 0) return false;
         record(chunk, pos, changes);

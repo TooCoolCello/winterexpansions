@@ -63,6 +63,9 @@ chunk, writes `neoforge/versions/1.21.1/run-perf/perf-results.txt` (microseconds
 keyboard or mouse. Compare numbers within one run only (they swing 1.5-2x between runs).
 `"iceAB": true` in the scenario times lake ice A/B (D25): chunks with an odd x + z skip the ice step, and each chunk
 update is timed by its half. It changes "ours", so leave it off for the usual comparison.
+`-PperfSplit` (D32) also times the calls inside each chunk update and the steps of the tick, adds a per-call table
+to the results, and logs the server thread's stack whenever one of our ticks runs past 5 ms. The timer reads slow what
+they time: use it to find where time goes, then take the numbers from a run without it.
 
 ## Far LoD client (dev only, D17)
 

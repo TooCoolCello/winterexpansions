@@ -40,11 +40,11 @@ Each entry: the symptom in bold, the D number, what is known (numbers, when it h
   after two summers in a row that leave snow, a column can be a layer or so off the model until a full melt.
 - (·) **Rare single layers in spring** (D8): after early and mid spring about 1 open column in 1000 still holds one layer
   (4/7651 and 8/7658 in the test world; the maths expects about 5). Late spring and summer melt them. Since D27 they lie in small patches, not single columns.
-- (·) **Our snow costs more server time than what it replaces** (D12): in the perf run, 132-167 microseconds per tick
-  over 441 chunks against 60-106 for vanilla snow plus Serene Seasons' melt, with bursts up to the 500 microsecond budget.
-  After D13 (one temperature lookup per column) it is about 1.9x vanilla snow in winter and about even with vanilla snow
-  plus Serene Seasons' melt in spring (same-run ratios; that run's machine was busy). Still open: the cold mask per biome
-  and height, and `chunkIntervalTicks` (100; 200 halves the rotation cost, snow then changes every 10 s instead of 5 s).
+- (·) **Our snow costs more server time than what it replaces** (D12, D32): in the perf run, 240 / 215 microseconds
+  per tick over 441 chunks (winter / spring) against 94 / 85 for vanilla snow, and 110 more for Serene Seasons' melt in
+  spring, which ours also replaces: about 2.5x vanilla snow, and about even with both in spring (same-run numbers).
+  Still open: the cold mask per biome and height, and `chunkIntervalTicks` (100; 200 halves the rotation cost, snow
+  then changes every 10 s instead of 5 s).
 - (·) **Under-tree thinning and reload stability have no automatic test** (D10): `SnowChecks` (run on both loaders, D24) covers snow landing,
   the canopy layer, dug spots staying dug and spring melt on one chunk; thinner snow under trees and identical columns
   after a reload were checked with a region-file dump and Eyes & Hands screenshots only.

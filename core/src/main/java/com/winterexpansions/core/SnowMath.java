@@ -80,8 +80,9 @@ public final class SnowMath {
     public static int layers(long salt, int x, int z, int year, double[] snow, double[] melt, int cap, int start) {
         int n = Math.min(cap, start);
         for (int i = 0; i < snow.length; i++) {
-            if (snow[i] > 0) n = Math.min(cap, n + inversePoisson(blanketUnit(salt, x, z, year, 16 + 2 * i, BLANKET), snow[i], cap));
-            if (melt[i] > 0) n = Math.max(0, n - inversePoisson(blanketUnit(salt, x, z, year, 17 + 2 * i, BLANKET), melt[i], cap));
+            // a full column takes no more snow and a bare one loses nothing: those draws are skipped (D32)
+            if (snow[i] > 0 && n < cap) n = Math.min(cap, n + inversePoisson(blanketUnit(salt, x, z, year, 16 + 2 * i, BLANKET), snow[i], cap));
+            if (melt[i] > 0 && n > 0) n = Math.max(0, n - inversePoisson(blanketUnit(salt, x, z, year, 17 + 2 * i, BLANKET), melt[i], cap));
         }
         return n;
     }

@@ -158,6 +158,8 @@ loom {
             source(perf)
             programArgs("--nogui")
             property("winterexpansions.perf.scenario", rootProject.file("neoforge/src/perf/scenario.json").absolutePath)
+            // -PperfSplit: also time the calls inside each chunk update (SnowUpdaterSplitMixin; slows what it times)
+            if (providers.gradleProperty("perfSplit").isPresent) property("winterexpansions.perf.split", "true")
             mods.create("main") { sourceSet(sourceSets.main.get()) }
             mods.create("winterexpansions_perf") { sourceSet(perf) }
         }

@@ -134,3 +134,6 @@ Read by grep or from the bottom, never whole.
 - 2026-12-12 Year carry (D31): `SnowMath.layers` takes a start, `SnowUpdater.carry` (last year's walk, skipped after
   a clearing melt), fresh chunks and `SnowSync` get it too; `WeatherLog.newYear` pulled out. Unit test
   `lastYearsSnowMeltsThisYear`, GameTest `snowLeftLastYearMeltsNextSpring` (own batch); 9 of 9 green.
+- 2026-12-12 Perf (D32): exact speedups (temperature without Biome's cache, Serene Seasons adjustments once per chunk,
+  no draws at the cap or at 0) and SRM spots no longer load the neighbour chunk (the 108 ms winter stall). Perf run:
+  ours 380/351 to 240/215 us a tick (vanilla 94/85). Dev tool `-PperfSplit` (split timers, slow-tick stack).

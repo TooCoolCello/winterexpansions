@@ -71,13 +71,29 @@ public final class SereneSeasonsCompat {
      * fails the gate.
      */
     public static void temperatures(Holder<Biome> biome, BlockPos pos, double[] out) {
-        float t = ((BiomeAccessor) (Object) biome.value()).winterexpansions$getTemperature(pos);
-        boolean seasonal = biome.value().getBaseTemperature() <= 0.8F && !biome.is(ModTags.Biomes.TROPICAL_BIOMES)
+        temperatures(biome, seasonal(biome), adjustments(), pos, out);
+    }
+
+    /**
+     * {@link #temperatures(Holder, BlockPos, double[])} with {@code seasonal} and {@code adjust} worked out once by the
+     * caller, for a sweep over many columns (D32).
+     */
+    public static void temperatures(Holder<Biome> biome, boolean seasonal, float[] adjust, BlockPos pos, double[] out) {
+        float t = ((BiomeAccessor) (Object) biome.value()).winterexpansions$heightAdjustedTemperature(pos);
+        for (int i = 0; i < 12; i++) out[i] = seasonal ? Mth.clamp(t + adjust[i], -0.5F, 2.0F) : t;
+    }
+
+    /** Whether the seasons move this biome's temperature: not tropical, blacklisted or hot (base above 0.8) biomes. */
+    public static boolean seasonal(Holder<Biome> biome) {
+        return biome.value().getBaseTemperature() <= 0.8F && !biome.is(ModTags.Biomes.TROPICAL_BIOMES)
             && !biome.is(ModTags.Biomes.BLACKLISTED_BIOMES);
-        for (int i = 0; i < 12; i++)
-            out[i] = seasonal
-                ? Mth.clamp(t + ModConfig.seasons.getSeasonProperties(subSeasonAtSnowYearIndex(i)).biomeTempAdjustment(), -0.5F, 2.0F)
-                : t;
+    }
+
+    /** Serene Seasons' biomeTempAdjustment of each snow-year sub-season, from its config as it is now. */
+    public static float[] adjustments() {
+        float[] a = new float[12];
+        for (int i = 0; i < 12; i++) a[i] = ModConfig.seasons.getSeasonProperties(subSeasonAtSnowYearIndex(i)).biomeTempAdjustment();
+        return a;
     }
 
     /** Serene Seasons' melt chance per column per tick in a sub-season: melt_percent x melt_rolls / 256 (one random column per roll). */
