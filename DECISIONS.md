@@ -424,3 +424,19 @@ the normal view distance.
 Cost: one light lookup per freezable water column and per column gaining snow, inside the D12 per-tick figures.
 Check: GameTest `lightKeepsSnowAndIceAway` (lit water stays open, dark water freezes, no snow by a glowstone, snow in the
 dark; a glowstone set by the frozen pond thaws it), green on both loaders and with SRM.
+
+### D31 — Snow left at a year's end melts the next year (the user, 2026-12-12: "lets go through 4"; D3, D8, D9, D16)
+D9's delta walked each snow year from 0, so snow still lying when a year ended (a summer cut short by a season set
+back, or snow near the snow line that D28's slow melt left) was never taken by any later melt and stayed until dug.
+Now each year's walk (`SnowMath.layers`) starts from the layers the year before left: `SnowUpdater.carry` walks that one
+year from 0 with its final totals (`WeatherLog.totals(year - 1)`). The updater takes differences of walks that share
+that start, so this year's melt removes the carried snow too. Older years are not followed: the LoD client knows only
+the last year (`SnowSync.last`), and both sides must give the same number. The cost of the extra walk is small:
+it is skipped when a sub-season after the year's last snow melted 40 or more, which takes any cap (at most 8 layers)
+in all but about one column in 10^10. A normal summer melts about 190.
+A chunk loading for the first time (D16) gets the carried snow as well, so it matches its neighbours: its first year's
+from side is 0, not the carry, and it is caught up even before this year has logged anything. Far LoDs show the same.
+`WeatherLog.newYear` is the old rollover in `tick`, pulled out for the GameTest.
+Check: unit test `lastYearsSnowMeltsThisYear`; GameTest `snowLeftLastYearMeltsNextSpring` (a winter with no summer, then
+a new year: a fresh chunk and its far LoD show the cap, and the next spring melts it), in its own batch because it moves
+the shared log on a year. Green on both loaders and with SRM.

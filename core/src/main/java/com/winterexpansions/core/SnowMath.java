@@ -74,9 +74,11 @@ public final class SnowMath {
      *
      * @param snow expected layers fallen per sub-season (snowing ticks / 4096 x every multiplier); 0 where warm
      * @param melt expected melt hits per sub-season; 0 where cold
+     * @param start layers already lying when the year begins: the snow left at the end of the year before (D31), so
+     *              this year's melt takes it too
      */
-    public static int layers(long salt, int x, int z, int year, double[] snow, double[] melt, int cap) {
-        int n = 0;
+    public static int layers(long salt, int x, int z, int year, double[] snow, double[] melt, int cap, int start) {
+        int n = Math.min(cap, start);
         for (int i = 0; i < snow.length; i++) {
             if (snow[i] > 0) n = Math.min(cap, n + inversePoisson(blanketUnit(salt, x, z, year, 16 + 2 * i, BLANKET), snow[i], cap));
             if (melt[i] > 0) n = Math.max(0, n - inversePoisson(blanketUnit(salt, x, z, year, 17 + 2 * i, BLANKET), melt[i], cap));

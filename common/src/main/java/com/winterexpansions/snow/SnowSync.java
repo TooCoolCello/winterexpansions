@@ -20,8 +20,8 @@ import org.jetbrains.annotations.Nullable;
  * What a client needs to work out the snow and ice of chunks it only sees as far LoDs (D5, D16): the column hash salt,
  * the dimension's weather log for this year and the last, and the server's config, tagged with the dimension (a sync
  * for the old dimension must not paint the new one while the new sync is on its way). With these the client computes, per
- * column, what the server gives a chunk that loads now for the first time: this year's snow (D9 carry-over from older
- * years is not included) and the ice stage. Sent to each player on joining or changing dimension, and to everyone in a
+ * column, what the server gives a chunk that loads now for the first time: this year's snow, with what last year left
+ * (D31; snow left from older years is not followed), and the ice stage. Sent to each player on joining or changing dimension, and to everyone in a
  * dimension once a minute.
  *
  * <p>Temperatures come from the client's own Serene Seasons (its season config is not synced; KNOWN_ISSUES).
@@ -110,7 +110,9 @@ public record SnowSync(ResourceLocation dimension, long salt, int year, SnowMark
     private int layers(int x, int z, double[] temps, double factor, int cap) {
         if (cap <= 0) return 0;
         // ponytail: two small arrays per call; reuse scratch per worker if a LoD pass ever profiles hot here
-        return SnowUpdater.layers(salt, x, z, year, temps, now, factor, cap, new double[12], new double[12]);
+        double[] snow = new double[12], melt = new double[12];
+        int start = SnowUpdater.carry(salt, x, z, year, temps, last, factor, cap, snow, melt);
+        return SnowUpdater.layers(salt, x, z, year, temps, now, factor, cap, snow, melt, start);
     }
 
     private void write(FriendlyByteBuf buf) {

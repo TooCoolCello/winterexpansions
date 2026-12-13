@@ -206,6 +206,43 @@ public final class SnowChecks {
         });
     }
 
+    /**
+     * Year carry (D31): snow left when a year ends without its summer (a season set back to autumn) lies in a chunk
+     * loading for the first time the next year, and on its far LoD; the next spring's melt takes it. Moves the shared log
+     * on a year, so it runs in a batch of its own; the year it ended is cleared after, so later fresh chunks carry nothing.
+     */
+    public static void snowLeftLastYearMeltsNextSpring(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos open = new BlockPos(1, 1, 1), snow = open.above();
+        helper.setBlock(open, Blocks.GRASS_BLOCK);
+        Set<LevelChunk> chunks = Set.of(level.getChunkAt(helper.absolutePos(open)));
+        WeatherLog log = WeatherLog.of(level);
+        SnowMark.Totals saved = log.now().copy();
+        try {
+            clear(log.now());
+            log.now().snow()[MID_WINTER] = 200; // a heavy winter, then no spring or summer
+            log.newYear();
+            for (LevelChunk c : chunks) WinterExpansions.marks().set(c, new SnowMark(log.year() + 1, SnowMark.EMPTY)); // fresh
+            for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);
+            int cap = cap(helper, snow);
+            assertLayers(helper, snow, cap, "last year's snow in a chunk loading this year");
+            BlockPos a = helper.absolutePos(snow);
+            double[] temps = new double[12];
+            SereneSeasonsCompat.temperatures(level.getNoiseBiome(a.getX() >> 2, a.getY() >> 2, a.getZ() >> 2), a, temps);
+            int lod = SnowSync.of(level).ground(a.getX(), a.getZ(), temps, false, cap);
+            if (lod != cap) helper.fail("far LoD gives " + lod + " layers of last year's snow, want " + cap, snow);
+
+            log.now().melt()[MID_SPRING] = 200;
+            for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);
+            helper.assertBlockPresent(Blocks.AIR, snow);
+        } finally {
+            SnowMark.Totals ended = log.totals(log.year() - 1);
+            if (ended != null) clear(ended);
+            restore(log, saved, chunks);
+        }
+        helper.succeed();
+    }
+
     private static void setNow(WeatherLog log, SnowMark.Totals t) {
         System.arraycopy(t.snow(), 0, log.now().snow(), 0, 12);
         System.arraycopy(t.melt(), 0, log.now().melt(), 0, 12);

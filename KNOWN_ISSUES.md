@@ -36,9 +36,8 @@ Each entry: the symptom in bold, the D number, what is known (numbers, when it h
   fails on it; run it after every SRM update.
 - (·) **Snow Real Magic: far LoDs show covered blocks roughly** (D26): a covered plant shows as plain snow over the
   ground, and a covered fence or slab keeps the snowy look the LoD last saw after it thaws, until the LoD reloads it.
-- (·) **Snow kept across a year boundary is never melted by the next year's melt** (D9): a chunk's delta for the new year
-  starts from 0, so leftover snow (after a summer that did not melt it, or after an odd season jump) stays until dug. Seen
-  only after `/season set` jumps; a normal year melts to 0 by summer.
+- (·) **Snow left two years running follows only the last year** (D31): the carry walks one year back from 0, so
+  after two summers in a row that leave snow, a column can be a layer or so off the model until a full melt.
 - (·) **Rare single layers in spring** (D8): after early and mid spring about 1 open column in 1000 still holds one layer
   (4/7651 and 8/7658 in the test world; the maths expects about 5). Late spring and summer melt them. Since D27 they lie in small patches, not single columns.
 - (·) **Our snow costs more server time than what it replaces** (D12): in the perf run, 132-167 microseconds per tick

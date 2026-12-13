@@ -37,6 +37,8 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.263 or newer, or Fabric
 - One config file, `config/winterexpansions.json`; every key is listed in `CONFIG_REFERENCE.md`. (D6)
 - Torches and other lights keep snow and lake ice away, as in vanilla: no snow or ice forms in block light 10 or more,
   and lit lake ice thaws. (D30)
+- Snow left over when a summer is cut short (a season set back) melts the next spring. Chunks you load for the first
+  time, and far LoDs, show that leftover snow too. (D31)
 
 ### Changed
 

@@ -187,7 +187,8 @@ public final class SnowUpdater {
         for (int y = mark.year(); y <= log.year; y++) {
             SnowMark.Totals t = log.totals(y); // null: a year from before the log existed
             SnowMark.Totals f = y == mark.year() ? mark.totals() : SnowMark.EMPTY;
-            if (t == null || f.sameSnow(t)) continue;
+            // a fresh chunk still takes the snow left from last year (D31), even before this year logged any
+            if (t == null || f.sameSnow(t) && !(fresh && log.totals(y - 1) != null)) continue;
             from[y - mark.year()] = f;
             to[y - mark.year()] = t;
             snowMoved = true;
@@ -233,10 +234,12 @@ public final class SnowUpdater {
                 for (int k = 0; k < from.length; k++) {
                     if (to[k] == null) continue; // unchanged since the mark
                     int y = mark.year() + k;
-                    groundDelta += layerDelta(salt, x, z, y, temps, from[k], to[k], drift * (canopy ? cfg.underTreeFactor : 1),
-                        groundCap, snowScratch, meltScratch);
+                    SnowMark.Totals last = log.totals(y - 1);
+                    boolean bare = fresh && k == 0;
+                    groundDelta += layerDelta(salt, x, z, y, temps, last, from[k], to[k], bare,
+                        drift * (canopy ? cfg.underTreeFactor : 1), groundCap, snowScratch, meltScratch);
                     if (canopy && cfg.canopyMaxLayers > 0)
-                        canopyDelta += layerDelta(salt, x, z, y, temps, from[k], to[k], drift, cfg.canopyMaxLayers,
+                        canopyDelta += layerDelta(salt, x, z, y, temps, last, from[k], to[k], bare, drift, cfg.canopyMaxLayers,
                             snowScratch, meltScratch);
                 }
                 // No new snow in block light (D30); melt still runs, so lit snow goes in the next thaw.
@@ -287,9 +290,15 @@ public final class SnowUpdater {
         return level.getBrightness(LightLayer.BLOCK, pos) >= 10;
     }
 
-    private static int layerDelta(long salt, int x, int z, int year, double[] temps, SnowMark.Totals from,
-                                  SnowMark.Totals to, double snowFactor, int cap, double[] snow, double[] melt) {
-        return layers(salt, x, z, year, temps, to, snowFactor, cap, snow, melt) - layers(salt, x, z, year, temps, from, snowFactor, cap, snow, melt);
+    /**
+     * @param last the totals of the year before {@code year}, for the snow it left (D31); null if the log never saw it
+     * @param bare the column's blocks hold none of that snow yet (a fresh chunk's first year): the from side is 0
+     */
+    private static int layerDelta(long salt, int x, int z, int year, double[] temps, SnowMark.Totals last, SnowMark.Totals from,
+                                  SnowMark.Totals to, boolean bare, double snowFactor, int cap, double[] snow, double[] melt) {
+        int start = carry(salt, x, z, year, temps, last, snowFactor, cap, snow, melt);
+        int was = bare ? 0 : layers(salt, x, z, year, temps, from, snowFactor, cap, snow, melt, start);
+        return layers(salt, x, z, year, temps, to, snowFactor, cap, snow, melt, start) - was;
     }
 
     /**
@@ -300,15 +309,42 @@ public final class SnowUpdater {
      * @param temps the column's temperature in each snow-year sub-season (SereneSeasonsCompat.temperatures)
      * @param snow scratch, 12 long
      * @param melt scratch, 12 long
+     * @param start layers lying when the year begins ({@link #carry})
      */
     public static int layers(long salt, int x, int z, int year, double[] temps, SnowMark.Totals totals, double snowFactor,
-                             int cap, double[] snow, double[] melt) {
+                             int cap, double[] snow, double[] melt, int start) {
+        rates(temps, totals, snowFactor, snow, melt);
+        return SnowMath.layers(salt, x, z, year, snow, melt, cap, start);
+    }
+
+    /** Melt this large in one sub-season takes any cap (at most 8 layers) but once in about 10^10 columns. */
+    private static final double CLEARING_MELT = 40;
+
+    /**
+     * Snow a column still held at the end of the year before {@code year} (D31), which this year's melt can then take:
+     * after a summer cut short (a season set back to winter) snow would otherwise lie forever. Walks that one year from
+     * nothing (older years are not followed: the LoD client knows only the last). Most years end with a summer melt
+     * far larger than any cap after the last snow, so that case returns 0 without walking.
+     *
+     * @param last the totals of the year before; null if the log never saw it
+     */
+    public static int carry(long salt, int x, int z, int year, double[] temps, SnowMark.Totals last, double snowFactor,
+                            int cap, double[] snow, double[] melt) {
+        if (last == null) return 0;
+        rates(temps, last, snowFactor, snow, melt);
+        for (int i = 11; i >= 0; i--) {
+            if (snow[i] > 0) return SnowMath.layers(salt, x, z, year - 1, snow, melt, cap, 0);
+            if (melt[i] >= CLEARING_MELT) return 0;
+        }
+        return 0; // no snow all year
+    }
+
+    private static void rates(double[] temps, SnowMark.Totals totals, double snowFactor, double[] snow, double[] melt) {
         for (int i = 0; i < 12; i++) {
             boolean cold = cold(temps[i]);
             snow[i] = cold ? totals.snow()[i] * snowFactor : 0;
             melt[i] = cold ? 0 : totals.melt()[i] * SnowMath.meltShare(temps[i] - SNOW_TEMPERATURE);
         }
-        return SnowMath.layers(salt, x, z, year, snow, melt, cap);
     }
 
     /**

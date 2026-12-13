@@ -13,7 +13,7 @@ class PoissonSnowCheck {
         double[] s = new double[12], m = new double[12];
         s[0] = snow;
         m[1] = melt;
-        return SnowMath.layers(SALT, x, z, year, s, m, cap);
+        return SnowMath.layers(SALT, x, z, year, s, m, cap, 0);
     }
 
     @Test
@@ -80,11 +80,24 @@ class PoissonSnowCheck {
         for (int x = 0; x < 2000; x++) {
             double[] s = new double[12], m = new double[12];
             s[4] = 3;
-            int noMelt = SnowMath.layers(SALT, x, 0, 1, s, m, 4);
+            int noMelt = SnowMath.layers(SALT, x, 0, 1, s, m, 4, 0);
             m[0] = m[1] = m[2] = 200; // early, mid and late autumn: Serene Seasons' default melt is about this
-            assertEquals(noMelt, SnowMath.layers(SALT, x, 0, 1, s, m, 4), "autumn melt took winter snow at column " + x);
+            assertEquals(noMelt, SnowMath.layers(SALT, x, 0, 1, s, m, 4, 0), "autumn melt took winter snow at column " + x);
             m[6] = 200; // spring
-            assertEquals(0, SnowMath.layers(SALT, x, 0, 1, s, m, 4), "spring left snow at column " + x);
+            assertEquals(0, SnowMath.layers(SALT, x, 0, 1, s, m, 4, 0), "spring left snow at column " + x);
+        }
+    }
+
+    @Test
+    void lastYearsSnowMeltsThisYear() {
+        // D31: snow left from the year before lies until this year's melt, which takes it like this year's own.
+        for (int x = 0; x < 2000; x++) {
+            double[] s = new double[12], m = new double[12];
+            assertEquals(3, SnowMath.layers(SALT, x, 0, 1, s, m, 4, 3), "carried snow lost at column " + x);
+            assertEquals(4, SnowMath.layers(SALT, x, 0, 1, s, m, 4, 9), "carried snow above the cap at column " + x);
+            s[4] = 3;
+            m[6] = 200; // spring
+            assertEquals(0, SnowMath.layers(SALT, x, 0, 1, s, m, 4, 3), "spring left carried snow at column " + x);
         }
     }
 
@@ -96,7 +109,7 @@ class PoissonSnowCheck {
             s[3] = 4;
             m[4] = 200;
             s[5] = 4; // a cold snap after a thaw
-            if (SnowMath.layers(SALT, x, 0, 1, s, m, 4) > 0) covered++;
+            if (SnowMath.layers(SALT, x, 0, 1, s, m, 4, 0) > 0) covered++;
         }
         assertTrue(covered > 1800, "only " + covered + " of 2000 columns had snow after the cold snap");
     }
@@ -127,7 +140,7 @@ class PoissonSnowCheck {
         double[] s = new double[12], m = new double[12];
         s[3] = s[4] = s[5] = 1;
         int n = 40_000, bare = 0;
-        for (int i = 0; i < n; i++) if (SnowMath.layers(SALT, (i % 200) * 17, (i / 200) * 17, 1, s, m, 1000) == 0) bare++;
+        for (int i = 0; i < n; i++) if (SnowMath.layers(SALT, (i % 200) * 17, (i / 200) * 17, 1, s, m, 1000, 0) == 0) bare++;
         assertEquals(Math.exp(-3), (double) bare / n, 0.006);
     }
 

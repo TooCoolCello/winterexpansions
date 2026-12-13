@@ -131,3 +131,6 @@ Read by grep or from the bottom, never whole.
   `clientSyncPredictsNewChunks` made position-proof (deep snow, no spring melt; flaky since D27).
 - 2026-12-12 Light (D30): `SnowUpdater.lit` (block light >= 10, vanilla's rule) sets the ice stage now to open and
   zeroes snow gains at lit spots. GameTest `lightKeepsSnowAndIceAway` (two phases: light needs ticks); 8 of 8 green.
+- 2026-12-12 Year carry (D31): `SnowMath.layers` takes a start, `SnowUpdater.carry` (last year's walk, skipped after
+  a clearing melt), fresh chunks and `SnowSync` get it too; `WeatherLog.newYear` pulled out. Unit test
+  `lastYearsSnowMeltsThisYear`, GameTest `snowLeftLastYearMeltsNextSpring` (own batch); 9 of 9 green.

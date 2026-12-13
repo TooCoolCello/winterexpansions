@@ -21,6 +21,11 @@ public final class SnowGameTests {
         SnowChecks.lightKeepsSnowAndIceAway(helper);
     }
 
+    @GameTest(template = "winterexpansions:empty", skyAccess = true, batch = "yearCarry") // moves the shared log on a year
+    public static void snowLeftLastYearMeltsNextSpring(GameTestHelper helper) {
+        SnowChecks.snowLeftLastYearMeltsNextSpring(helper);
+    }
+
     @GameTest(template = "winterexpansions:empty", timeoutTicks = 400)
     public static void footstepsPackSnow(GameTestHelper helper) {
         SnowChecks.footstepsPackSnow(helper);

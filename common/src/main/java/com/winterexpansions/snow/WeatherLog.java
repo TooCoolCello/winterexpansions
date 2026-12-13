@@ -40,13 +40,7 @@ public final class WeatherLog extends SavedData {
         // A new year only when the season comes back from the spring/summer half (6-11) into autumn/winter (0-5): the
         // natural wrap after LATE_SUMMER. A season set back inside one half (late winter to early autumn, as a time
         // set does) continues the year, so the snow lying then still melts in spring.
-        if (lastIndex >= 6 && index < 6) {
-            past.put(year, now.copy());
-            year++;
-            java.util.Arrays.fill(now.snow(), 0);
-            java.util.Arrays.fill(now.melt(), 0);
-            java.util.Arrays.fill(now.ticks(), 0);
-        }
+        if (lastIndex >= 6 && index < 6) newYear();
         lastIndex = index;
         now.ticks()[index]++;
         var cfg = WinterExpansions.config();
@@ -55,6 +49,16 @@ public final class WeatherLog extends SavedData {
             now.snow()[index] += cfg.rateScale / SnowMath.ticksPerLayer(speed);
         }
         now.melt()[index] += cfg.meltScale * SereneSeasonsCompat.meltPerTick(SereneSeasonsCompat.subSeasonAtSnowYearIndex(index));
+        setDirty();
+    }
+
+    /** Ends the current year: its totals go into the past, the new year starts empty. Public for the GameTests. */
+    public void newYear() {
+        past.put(year, now.copy());
+        year++;
+        java.util.Arrays.fill(now.snow(), 0);
+        java.util.Arrays.fill(now.melt(), 0);
+        java.util.Arrays.fill(now.ticks(), 0);
         setDirty();
     }
 
