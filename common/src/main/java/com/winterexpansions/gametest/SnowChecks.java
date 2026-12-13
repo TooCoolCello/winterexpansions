@@ -14,8 +14,10 @@ import com.winterexpansions.snow.SnowUpdater;
 import com.winterexpansions.snow.WeatherLog;
 import io.netty.buffer.Unpooled;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -26,6 +28,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -140,6 +143,73 @@ public final class SnowChecks {
             restore(log, saved, chunks);
         }
         helper.succeed();
+    }
+
+    /**
+     * Light (D30), vanilla's rule: no snow and no lake ice in block light 10 or more. A cold winter freezes dark water
+     * and leaves water by a glowstone open, and snow lands in the dark but not by the light; then a glowstone set by
+     * the frozen pond thaws it. Two phases: the light engine needs a few ticks to light a placed block.
+     */
+    public static void lightKeepsSnowAndIceAway(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        SnowConfig cfg = WinterExpansions.config();
+        for (int x = 0; x <= 10; x++)
+            for (int z = 0; z <= 2; z++)
+                for (int y = 0; y <= 2; y++) helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+        BlockPos litWater = new BlockPos(2, 2, 1), darkWater = new BlockPos(9, 2, 1);
+        BlockPos litSnow = new BlockPos(3, 3, 1), darkSnow = new BlockPos(7, 3, 1);
+        helper.setBlock(litWater, Blocks.WATER);
+        helper.setBlock(darkWater, Blocks.WATER);
+        helper.setBlock(litWater.west(), Blocks.GLOWSTONE);
+        Set<LevelChunk> chunks = new HashSet<>();
+        for (int x = 0; x <= 10; x++) chunks.add(level.getChunkAt(helper.absolutePos(new BlockPos(x, 2, 1))));
+        WeatherLog log = WeatherLog.of(level);
+        SnowMark.Totals winter = new SnowMark.Totals(new double[12], new double[12], new double[12]);
+        for (int i = EARLY_WINTER; i < EARLY_SPRING; i++) winter.ticks()[i] = 8 * 24000;
+        winter.snow()[MID_WINTER] = 200;
+        Map<LevelChunk, long[]> iced = new HashMap<>();
+
+        helper.runAtTickTime(10, () -> {
+            SnowMark.Totals saved = log.now().copy();
+            try {
+                helper.assertTrue(level.getBrightness(LightLayer.BLOCK, helper.absolutePos(litSnow)) >= 10,
+                    "the glowstone is not lit yet");
+                setNow(log, winter);
+                for (LevelChunk c : chunks) WinterExpansions.marks().set(c, new SnowMark(log.year() + 1, SnowMark.EMPTY)); // fresh
+                for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);
+                double[] temps = new double[12];
+                BlockPos p = helper.absolutePos(darkWater);
+                SereneSeasonsCompat.temperatures(level.getNoiseBiome(p.getX() >> 2, (p.getY() + 1) >> 2, p.getZ() >> 2), p.above(), temps);
+                int want = LakeIce.stage(SnowUpdater.salt(level), p.getX(), p.getZ(), 1, LakeIce.frost(log, log.year(), log.now(), temps, cfg), cfg);
+                if (want == IceMath.NONE) helper.fail("winter here is not cold enough for this test", darkWater);
+                assertIce(helper, level, darkWater, want);
+                assertIce(helper, level, litWater, IceMath.NONE);
+                assertLayers(helper, darkSnow, cap(helper, darkSnow), "snow in the dark");
+                helper.assertBlockPresent(Blocks.AIR, litSnow);
+                for (LevelChunk c : chunks) iced.put(c, WinterExpansions.marks().get(c).iced());
+            } finally {
+                restore(log, saved, chunks);
+            }
+            helper.setBlock(darkWater.east(), Blocks.GLOWSTONE);
+        });
+        helper.runAtTickTime(20, () -> {
+            SnowMark.Totals saved = log.now().copy();
+            try {
+                setNow(log, winter); // the same winter as the mark: only the light changed
+                for (LevelChunk c : chunks) WinterExpansions.marks().set(c, new SnowMark(log.year(), winter.copy(), iced.get(c)));
+                for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);
+                assertIce(helper, level, darkWater, IceMath.NONE);
+            } finally {
+                restore(log, saved, chunks);
+            }
+            helper.succeed();
+        });
+    }
+
+    private static void setNow(WeatherLog log, SnowMark.Totals t) {
+        System.arraycopy(t.snow(), 0, log.now().snow(), 0, 12);
+        System.arraycopy(t.melt(), 0, log.now().melt(), 0, 12);
+        System.arraycopy(t.ticks(), 0, log.now().ticks(), 0, 12);
     }
 
     /** Thin lake ice gives way under anything living that lands on it, leaving its water. */
@@ -293,9 +363,7 @@ public final class SnowChecks {
     }
 
     private static void restore(WeatherLog log, SnowMark.Totals saved, Set<LevelChunk> chunks) {
-        System.arraycopy(saved.snow(), 0, log.now().snow(), 0, 12);
-        System.arraycopy(saved.melt(), 0, log.now().melt(), 0, 12);
-        System.arraycopy(saved.ticks(), 0, log.now().ticks(), 0, 12);
+        setNow(log, saved);
         for (LevelChunk c : chunks) WinterExpansions.marks().set(c, new SnowMark(log.year(), log.now().copy()));
     }
 

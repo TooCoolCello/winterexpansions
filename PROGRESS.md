@@ -129,3 +129,5 @@ Read by grep or from the bottom, never whole.
 - 2026-12-12 Packed paths (D29): `SnowTrampleMixin` wraps Entity.move's stepOn call (SRM overrides stepOn on snow),
   `SnowUpdater.trample` presses 1 layer at `packChance` 0.2 per moving tick, to 1. GameTest `footstepsPackSnow`.
   `clientSyncPredictsNewChunks` made position-proof (deep snow, no spring melt; flaky since D27).
+- 2026-12-12 Light (D30): `SnowUpdater.lit` (block light >= 10, vanilla's rule) sets the ice stage now to open and
+  zeroes snow gains at lit spots. GameTest `lightKeepsSnowAndIceAway` (two phases: light needs ticks); 8 of 8 green.

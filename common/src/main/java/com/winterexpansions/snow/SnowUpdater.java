@@ -32,6 +32,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -218,6 +219,8 @@ public final class SnowUpdater {
                     int was = fresh ? IceMath.NONE
                         : LakeIce.stage(salt, x, z, depth, LakeIce.frost(log, mark.year(), mark.totals(), temps, cfg), cfg);
                     int now = LakeIce.stage(salt, x, z, depth, LakeIce.frost(log, log.year, log.now, temps, cfg), cfg);
+                    // Lit water: open water stays open and lit ice thaws ('was' stays, so the step is a thaw) (D30).
+                    if (now != IceMath.NONE && lit(level, pos.set(x, groundY - 1, z))) now = IceMath.NONE;
                     changed |= LakeIce.apply(chunk, pos.set(x, groundY - 1, z), surface, was, now, iced, lx, lz, changes);
                     if (now == IceMath.THIN && chunk.getBlockState(pos).getBlock() == LakeIceBlock.thin) groundCap = Math.min(1, groundCap);
                 }
@@ -236,6 +239,9 @@ public final class SnowUpdater {
                         canopyDelta += layerDelta(salt, x, z, y, temps, from[k], to[k], drift, cfg.canopyMaxLayers,
                             snowScratch, meltScratch);
                 }
+                // No new snow in block light (D30); melt still runs, so lit snow goes in the next thaw.
+                if (groundDelta > 0 && lit(level, pos.set(x, groundY, z))) groundDelta = 0;
+                if (canopyDelta > 0 && lit(level, pos.set(x, topY, z))) canopyDelta = 0;
                 // With Snow Real Magic, a plant, fence, wall, bottom slab or stair at the ground gets SRM's snowy block.
                 int srmSpot = groundDelta == 0 || !SnowRealMagicCompat.PRESENT ? -1 : SnowRealMagicCompat.spot(
                     chunk.getBlockState(pos.set(x, groundY - 1, z)), chunk.getBlockState(pos.set(x, groundY, z)), canHoldSnow(chunk, pos));
@@ -273,6 +279,14 @@ public final class SnowUpdater {
     }
 
     /** Layers at {@code to} minus layers at {@code from} for one column and one year. Scratch arrays are reused. */
+    /**
+     * Vanilla's rule for snow and ice forming (Biome.shouldSnow, shouldFreeze): block light below 10 (D30). Reads only
+     * the light engine's own section data, never the chunk source, so it is safe while a chunk loads.
+     */
+    private static boolean lit(ServerLevel level, BlockPos pos) {
+        return level.getBrightness(LightLayer.BLOCK, pos) >= 10;
+    }
+
     private static int layerDelta(long salt, int x, int z, int year, double[] temps, SnowMark.Totals from,
                                   SnowMark.Totals to, double snowFactor, int cap, double[] snow, double[] melt) {
         return layers(salt, x, z, year, temps, to, snowFactor, cap, snow, melt) - layers(salt, x, z, year, temps, from, snowFactor, cap, snow, melt);

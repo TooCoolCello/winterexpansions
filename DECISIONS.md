@@ -407,3 +407,20 @@ spring melt could clear every column. It now uses deep snow and no spring melt (
 and asks only that some column holds snow. Check: GameTest `footstepsPackSnow` (a mob shuffling on 6 layers presses its
 column to 1; the columns beside it keep 6), green with and without SRM.
 The user chose server-only paths (2026-12-12: "A"): far LoDs show unpacked snow; no packed-column sync.
+
+### D30 — Light keeps snow and lake ice away (the user, 2026-12-12: "lets go through 4"; D3, D5, D10, D14)
+Vanilla forms snow and ice only in block light below 10 (Biome.shouldSnow, shouldFreeze); ours ignored light, so lit
+water froze and snow piled around torches. The updater now follows vanilla's rule per column. It reads
+`ServerLevel.getBrightness(BLOCK)`, which reads only the light engine's visible section data and never the chunk source,
+so it is safe while a chunk loads.
+- Lake ice: where the water's surface is lit, the stage now counts as open. The stage at the mark stays, so lit ice
+  thaws as in spring and lit water never freezes.
+- Snow: a gain at a lit ground or canopy spot becomes 0. Melt still applies. Vanilla's own random ticks also melt snow
+  layers and ice in light above 11 in ticking chunks.
+- Taking a light away brings nothing back at once: the spot is like a dug spot (D10) or a broken hole (D14). Later
+  snowfall or the next ice stage change fills it.
+Far LoDs (D5) cannot see light: the client has no light for far columns. Torches stand where players are, mostly inside
+the normal view distance.
+Cost: one light lookup per freezable water column and per column gaining snow, inside the D12 per-tick figures.
+Check: GameTest `lightKeepsSnowAndIceAway` (lit water stays open, dark water freezes, no snow by a glowstone, snow in the
+dark; a glowstone set by the frozen pond thaws it), green on both loaders and with SRM.

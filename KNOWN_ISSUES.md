@@ -22,7 +22,10 @@ Each entry: the symptom in bold, the D number, what is known (numbers, when it h
   columns are freezable water (25 vs 23 us), 20 us more per catch-up where 22% are (116 vs 96 us).
 - (·) **Mobs may keep an old path over ice that just changed** (D14): ice is written straight into the chunk, so the path
   finder's cached path types are not cleared.
-- (·) **Lake ice ignores light** (D14): vanilla only freezes water in block light below 10; ours freezes lit water too.
+- (·) **Far LoDs show snow and ice where light keeps it away** (D30): far columns are worked out on the client
+  from the weather alone, without light.
+- (·) **A thawed lit hole stays open after the light goes** (D30): the ice comes back only at the next change of
+  stage, as with a broken hole (D14).
 
 ## Snow everywhere (DECISIONS D8–D12)
 

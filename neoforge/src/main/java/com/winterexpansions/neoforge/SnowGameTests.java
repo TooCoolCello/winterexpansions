@@ -21,6 +21,11 @@ public final class SnowGameTests {
         SnowChecks.lakeIceFreezesShallowFirstAndThaws(helper);
     }
 
+    @GameTest(template = "pond", skyAccess = true)
+    public static void lightKeepsSnowAndIceAway(GameTestHelper helper) {
+        SnowChecks.lightKeepsSnowAndIceAway(helper);
+    }
+
     @GameTest(template = "empty", timeoutTicks = 400)
     public static void footstepsPackSnow(GameTestHelper helper) {
         SnowChecks.footstepsPackSnow(helper);

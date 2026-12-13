@@ -35,6 +35,8 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.263 or newer, or Fabric
 - With Snow Real Magic, its snowy plants, fences, walls, slabs and stairs get this mod's snow depth, and melt back to the
   plain block in spring. Snow Real Magic no longer adds snow of its own beside ours; its melting near torches stays. (D26)
 - One config file, `config/winterexpansions.json`; every key is listed in `CONFIG_REFERENCE.md`. (D6)
+- Torches and other lights keep snow and lake ice away, as in vanilla: no snow or ice forms in block light 10 or more,
+  and lit lake ice thaws. (D30)
 
 ### Changed
 
