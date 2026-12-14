@@ -34,6 +34,7 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.263 or newer, or Fabric
 - Snow can lie on ice (any ice block, not packed or blue ice). (D15)
 - With Terrain Slabs, the water in the half slabs round a lake's edge freezes with the rest of the lake, so a frozen
   lake no longer keeps a ring of open water. (D33)
+- Snow lies on that frozen rim as on the lake ice beside it. (D34)
 - With Snow Real Magic, its snowy plants, fences, walls, slabs and stairs get this mod's snow depth, and melt back to the
   plain block in spring. Snow Real Magic no longer adds snow of its own beside ours; its melting near torches stays. (D26)
 - One config file, `config/winterexpansions.json`; every key is listed in `CONFIG_REFERENCE.md`. (D6)

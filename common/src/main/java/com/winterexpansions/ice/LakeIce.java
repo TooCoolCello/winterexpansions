@@ -108,6 +108,8 @@ public final class LakeIce {
         if (slabWater(top)) { // the ice is above the slab; the iced bit is not needed, SlabIceBlock is only ever ours
             int y = pos.getY();
             BlockState above = chunk.getBlockState(pos.setY(y + 1)), next = SlabIceBlock.of(to);
+            if (above.getBlock() instanceof SlabIceBlock && next.getBlock() instanceof SlabIceBlock) // its snow stays (D34)
+                next = SlabIceBlock.withSnow(next, above.getValue(SlabIceBlock.SNOW));
             boolean change = next != above && (above.getBlock() instanceof SlabIceBlock || above.isAir() && to > from);
             if (change) SnowUpdater.set(chunk, pos, next, changes);
             pos.setY(y);

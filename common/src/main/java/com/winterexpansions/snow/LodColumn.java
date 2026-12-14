@@ -105,6 +105,10 @@ public final class LodColumn {
     private static void snow(BlockState[] col, int below, int layers) {
         if (layers <= 0 || below + 1 >= col.length) return;
         BlockState ground = col[below], above = col[below + 1];
+        if (above.getBlock() instanceof SlabIceBlock) { // D34
+            col[below + 1] = SlabIceBlock.withSnow(above, layers);
+            return;
+        }
         boolean holds = SnowUpdater.canHoldSnow(ground, EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
         if (above.isAir() ? !holds && !SnowRealMagicCompat.coverable(ground) && !SnowRealMagicCompat.snowy(ground)
                           : !holds || !SnowRealMagicCompat.coverable(above)) return;

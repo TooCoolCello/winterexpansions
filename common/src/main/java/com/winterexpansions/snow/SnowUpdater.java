@@ -8,6 +8,7 @@ import com.winterexpansions.core.SnowConfig;
 import com.winterexpansions.core.SnowMath;
 import com.winterexpansions.ice.LakeIce;
 import com.winterexpansions.ice.LakeIceBlock;
+import com.winterexpansions.ice.SlabIceBlock;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
@@ -249,7 +250,8 @@ public final class SnowUpdater {
                 if (groundDelta > 0 && lit(level, pos.set(x, groundY, z))) groundDelta = 0;
                 if (canopyDelta > 0 && lit(level, pos.set(x, topY, z))) canopyDelta = 0;
                 // With Snow Real Magic, a plant, fence, wall, bottom slab or stair at the ground gets SRM's snowy block.
-                int srmSpot = groundDelta == 0 || !SnowRealMagicCompat.PRESENT ? -1 : SnowRealMagicCompat.spot(
+                int srmSpot = groundDelta == 0 || !SnowRealMagicCompat.PRESENT
+                    || chunk.getBlockState(pos.set(x, groundY, z)).getBlock() instanceof SlabIceBlock ? -1 : SnowRealMagicCompat.spot(
                     chunk.getBlockState(pos.set(x, groundY - 1, z)), chunk.getBlockState(pos.set(x, groundY, z)), canHoldSnow(chunk, pos));
                 if (srmSpot < 0) changed |= apply(chunk, pos.set(x, groundY, z), groundDelta, groundCap, changes);
                 else if (live) changed |= srm(level, chunk, pos.set(x, groundY - 1 + srmSpot, z), groundDelta, groundCap, changes);
@@ -388,11 +390,13 @@ public final class SnowUpdater {
         if (delta == 0) return false;
         BlockState state = chunk.getBlockState(pos);
         BlockState next;
-        if (state.is(Blocks.SNOW)) {
-            int now = state.getValue(SnowLayerBlock.LAYERS);
+        boolean slabIce = state.getBlock() instanceof SlabIceBlock; // snow on slab ice is its layers (D34)
+        if (state.is(Blocks.SNOW) || slabIce) {
+            int now = state.getValue(slabIce ? SlabIceBlock.SNOW : SnowLayerBlock.LAYERS);
             int layers = delta > 0 ? Math.min(now + delta, Math.max(now, cap)) : now + delta;
-            if (layers == now) return false;
-            next = layers <= 0 ? Blocks.AIR.defaultBlockState() : state.setValue(SnowLayerBlock.LAYERS, layers);
+            next = slabIce ? SlabIceBlock.withSnow(state, layers)
+                : layers <= 0 ? Blocks.AIR.defaultBlockState() : state.setValue(SnowLayerBlock.LAYERS, layers);
+            if (next == state) return false;
         } else if (state.isAir() && delta > 0 && cap > 0 && canHoldSnow(chunk, pos)) {
             next = Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, Math.min(delta, cap));
         } else {
@@ -452,6 +456,7 @@ public final class SnowUpdater {
     /** Whether snow can lie on {@code ground}, the block at {@code pos}. */
     public static boolean canHoldSnow(BlockState ground, BlockGetter level, BlockPos pos) {
         if (ground.is(BlockTags.SNOW_LAYER_CANNOT_SURVIVE_ON) && !ground.is(Blocks.ICE)) return false;
+        if (LakeIce.slabWater(ground)) return false; // open slab water (Terrain Slabs lists slabs): its snow waits for the ice (D34)
         if (ground.is(BlockTags.SNOW_LAYER_CAN_SURVIVE_ON)) return true;
         return Block.isFaceFull(ground.getCollisionShape(level, pos), Direction.UP)
             || ground.is(Blocks.SNOW) && ground.getValue(SnowLayerBlock.LAYERS) == 8;

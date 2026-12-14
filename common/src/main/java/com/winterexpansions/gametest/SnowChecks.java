@@ -149,7 +149,7 @@ public final class SnowChecks {
 
     /**
      * Terrain Slabs lake edges (D33): the water in a waterlogged bottom slab freezes like 1-deep water, as slab ice in
-     * the cell above reaching down into the slab. The slab stays, stays the column's surface and keeps no snow; a dry
+     * the cell above reaching down into the slab. The slab stays and stays the column's surface; snow lies on the ice as its layers (D34); a dry
      * slab gets no ice; ice whose slab goes goes with it; a far LoD shows the same; an early spring thaws it.
      */
     public static void slabWaterFreezesAndThaws(GameTestHelper helper) {
@@ -183,6 +183,8 @@ public final class SnowChecks {
                 if (want == IceMath.NONE) helper.fail("winter here is not cold enough for this test", p);
                 helper.assertBlockState(new BlockPos(x, top, 1), s -> s == wet, () -> "the slab must stay as it was");
                 helper.assertBlockPresent(SlabIceBlock.of(want).getBlock(), new BlockPos(x, top + 1, 1));
+                int snow = helper.getBlockState(new BlockPos(x, top + 1, 1)).getValue(SlabIceBlock.SNOW); // D34
+                helper.assertTrue(snow > 0 && (want != IceMath.THIN || snow == 1), "snow on the slab ice: " + snow + " layers");
                 helper.assertTrue(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()) == p.getY() + 1,
                     "the slab must stay the column's surface");
                 // A far LoD (D19) gives the same, from the server's column and from one that lost its ice.
@@ -242,6 +244,9 @@ public final class SnowChecks {
             try {
                 helper.assertTrue(level.getBrightness(LightLayer.BLOCK, helper.absolutePos(litSnow)) >= 10,
                     "the glowstone is not lit yet");
+                // Another test's winter on a shared chunk may have reached these spots before the light did: start clean.
+                for (BlockPos w : List.of(litWater, darkWater)) helper.setBlock(w, Blocks.WATER);
+                for (BlockPos s : List.of(litSnow, darkSnow)) helper.setBlock(s, Blocks.AIR);
                 setNow(log, winter);
                 for (LevelChunk c : chunks) WinterExpansions.marks().set(c, new SnowMark(log.year() + 1, SnowMark.EMPTY)); // fresh
                 for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);

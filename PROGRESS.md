@@ -140,3 +140,6 @@ Read by grep or from the bottom, never whole.
 - 2026-12-13 Slab water (D33): `SlabIceBlock` (thin/medium_slab_ice, shape and model below its cell, forceSolidOff,
   replaceable), `LakeIce.slabWater` + depth 1 + its own `apply` branch, `LodColumn` mirrors it. GameTest
   `slabWaterFreezesAndThaws`; 10 of 10 green on both loaders and SRM. Eyes & Hands: rim flush with lake ice.
+- 2026-12-13 Rim snow (D34): `SlabIceBlock.SNOW` 0..8 (multipart, vanilla snow models), `SnowUpdater.apply`/`LakeIce.apply`/
+  `LodColumn.snow` move it; no snow on open slab water. Light GameTest made order-proof. 10 of 10 green, both loaders
+  and SRM. Eyes & Hands: snow sits on the rim ice.

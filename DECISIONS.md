@@ -483,3 +483,20 @@ goes in the cell above.
 Check: GameTest `slabWaterFreezesAndThaws` (wet slabs freeze at the 1-deep stage and stay the surface, a dry slab does
 not, ice goes with its slab, the LoD column matches with and without its ice, spring thaws it), green on both loaders
 and with SRM. In game (Eyes & Hands): the rim ice is flush with thin and medium lake ice, no seam.
+
+### D34 — Snow lies on the frozen slab rim, like on lake ice (the user, 2026-12-13: "Snow on it"; D15, D33)
+D33 left the frozen slab rim bare: its ice fills the cell snow would take. The user picked snow on it, as on the lake.
+- Snow on slab ice is the block's own `snow` property, 0 to 8, drawn in its cell on the ice top by a multipart
+  blockstate with vanilla's snow layer models (no new art). The ice stays under it. Outline and collision add the snow
+  as `SnowLayerBlock` does (collision one layer lower); thin ice under snow keeps no collision.
+- The updater moves it like any snow (`SnowUpdater.apply`), with the same cap as on lake ice: the column's cap, at most
+  1 layer on thin ice. A stage change keeps the snow (trimmed to 1 on thin); thaw to none takes the snow with the ice.
+  No Snow Real Magic spot there. Packed paths (D29) do not press it.
+- Our snow no longer lands on an open waterlogged slab (Terrain Slabs lists slabs in `snow_layer_can_survive_on`): it
+  would keep the water from freezing. The snow comes once the ice is there. A player's snow on the slab still keeps it open.
+- Far LoDs: `LodColumn` puts the same layers on the slab ice.
+Check: `slabWaterFreezesAndThaws` now asserts snow on each rim cell (1 on thin), the LoD column with it, and none after
+the spring thaw; green on both loaders and with SRM. In game (Eyes & Hands, NeoForge): snow layers 1 to 8 sit on the rim
+ice at the lake ice's height.
+Also: `lightKeepsSnowAndIceAway` resets its own spots before its winter. Another test's winter on a shared chunk could
+reach them before the glowstone light did (seen once).
