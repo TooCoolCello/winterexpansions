@@ -50,6 +50,8 @@ The server decides all snow and ice. Clients only get what LoD adapters need to 
 - `ice/LakeIce`: per column, called from `SnowUpdater` in the same pass as the snow: water depth, frost, stage, and the
   change since the chunk's mark written to the chunk. `SnowMark.iced` holds a bit per column we froze.
 - `ice/LakeIceBlock`: thin (2 px) and medium (8 px) ice, both holding a water source; breaking by step, landing and boat.
+- `ice/SlabIceBlock` (D33): ice over a waterlogged bottom slab (Terrain Slabs lake edges), in the cell above with its
+  shape below the cell; not solid to heightmaps, so the slab stays the surface. `LakeIce.slabWater` finds those slabs.
 - Mixins: `ServerLevelSnowMixin` also turns off vanilla freezing, `SereneMeltMixin` skips Serene Seasons' ice melt on our columns.
 
 ## 3. Data and saving

@@ -22,6 +22,11 @@ public final class SnowGameTests {
     }
 
     @GameTest(template = "pond", skyAccess = true)
+    public static void slabWaterFreezesAndThaws(GameTestHelper helper) {
+        SnowChecks.slabWaterFreezesAndThaws(helper);
+    }
+
+    @GameTest(template = "pond", skyAccess = true)
     public static void lightKeepsSnowAndIceAway(GameTestHelper helper) {
         SnowChecks.lightKeepsSnowAndIceAway(helper);
     }

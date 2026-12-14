@@ -137,3 +137,6 @@ Read by grep or from the bottom, never whole.
 - 2026-12-12 Perf (D32): exact speedups (temperature without Biome's cache, Serene Seasons adjustments once per chunk,
   no draws at the cap or at 0) and SRM spots no longer load the neighbour chunk (the 108 ms winter stall). Perf run:
   ours 380/351 to 240/215 us a tick (vanilla 94/85). Dev tool `-PperfSplit` (split timers, slow-tick stack).
+- 2026-12-13 Slab water (D33): `SlabIceBlock` (thin/medium_slab_ice, shape and model below its cell, forceSolidOff,
+  replaceable), `LakeIce.slabWater` + depth 1 + its own `apply` branch, `LodColumn` mirrors it. GameTest
+  `slabWaterFreezesAndThaws`; 10 of 10 green on both loaders and SRM. Eyes & Hands: rim flush with lake ice.

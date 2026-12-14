@@ -5,6 +5,7 @@ import com.winterexpansions.compat.DistantHorizonsCompat;
 import com.winterexpansions.compat.VoxyCompat;
 import com.winterexpansions.core.IceMath;
 import com.winterexpansions.ice.LakeIceBlock;
+import com.winterexpansions.ice.SlabIceBlock;
 import com.winterexpansions.snow.ChunkMarks;
 import com.winterexpansions.snow.SnowMark;
 import com.winterexpansions.snow.SnowSync;
@@ -39,6 +40,8 @@ public final class WinterExpansionsNeoForge {
     static {
         BLOCKS.register("thin_ice", () -> LakeIceBlock.thin = new LakeIceBlock(IceMath.THIN, LakeIceBlock.iceProperties()));
         BLOCKS.register("medium_ice", () -> LakeIceBlock.medium = new LakeIceBlock(IceMath.MEDIUM, LakeIceBlock.iceProperties()));
+        BLOCKS.register("thin_slab_ice", () -> SlabIceBlock.thin = new SlabIceBlock(IceMath.THIN, SlabIceBlock.iceProperties()));
+        BLOCKS.register("medium_slab_ice", () -> SlabIceBlock.medium = new SlabIceBlock(IceMath.MEDIUM, SlabIceBlock.iceProperties()));
     }
 
     public WinterExpansionsNeoForge(IEventBus modBus) {

@@ -7,6 +7,7 @@ import com.winterexpansions.core.IceMath;
 import com.winterexpansions.core.SnowConfig;
 import com.winterexpansions.ice.LakeIce;
 import com.winterexpansions.ice.LakeIceBlock;
+import com.winterexpansions.ice.SlabIceBlock;
 import com.winterexpansions.snow.LodColumn;
 import com.winterexpansions.snow.SnowMark;
 import com.winterexpansions.snow.SnowSync;
@@ -37,6 +38,7 @@ import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -139,6 +141,72 @@ public final class SnowChecks {
             for (int d = 1; d <= 7; d++) assertIce(helper, level, new BlockPos(d, top, 1), IceMath.NONE);
             helper.assertBlockPresent(Blocks.AIR, new BlockPos(1, top + 1, 1)); // thawed: its snow goes with the ice
             helper.assertBlockPresent(Blocks.ICE, placed);
+        } finally {
+            restore(log, saved, chunks);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Terrain Slabs lake edges (D33): the water in a waterlogged bottom slab freezes like 1-deep water, as slab ice in
+     * the cell above reaching down into the slab. The slab stays, stays the column's surface and keeps no snow; a dry
+     * slab gets no ice; ice whose slab goes goes with it; a far LoD shows the same; an early spring thaws it.
+     */
+    public static void slabWaterFreezesAndThaws(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        SnowConfig cfg = WinterExpansions.config();
+        int top = 8; // slab height; x = 2..4 waterlogged slabs, x = 6 a dry slab, set into stone
+        BlockState slab = Blocks.OAK_SLAB.defaultBlockState(), wet = slab.setValue(BlockStateProperties.WATERLOGGED, true);
+        for (int x = 0; x <= 7; x++)
+            for (int z = 0; z <= 2; z++)
+                for (int y = 0; y <= top + 2; y++)
+                    helper.setBlock(new BlockPos(x, y, z), y <= top ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState()); // stone round the slabs: no water spills
+        for (int x = 2; x <= 4; x++) helper.setBlock(new BlockPos(x, top, 1), wet);
+        helper.setBlock(new BlockPos(6, top, 1), slab);
+        Set<LevelChunk> chunks = new HashSet<>();
+        for (int x = 0; x <= 7; x++) chunks.add(level.getChunkAt(helper.absolutePos(new BlockPos(x, top, 1))));
+
+        WeatherLog log = WeatherLog.of(level);
+        SnowMark.Totals saved = log.now().copy();
+        try {
+            clear(log.now());
+            for (LevelChunk c : chunks) WinterExpansions.marks().set(c, new SnowMark(log.year() + 1, SnowMark.EMPTY)); // fresh
+            for (int i = EARLY_WINTER; i < EARLY_SPRING; i++) log.now().ticks()[i] = 8 * 24000;
+            log.now().snow()[MID_WINTER] = 200;
+            for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);
+            double[] temps = new double[12];
+            SnowSync sync = SnowSync.of(level);
+            for (int x = 2; x <= 4; x++) {
+                BlockPos p = helper.absolutePos(new BlockPos(x, top, 1));
+                SereneSeasonsCompat.temperatures(level.getNoiseBiome(p.getX() >> 2, (p.getY() + 1) >> 2, p.getZ() >> 2), p.above(), temps);
+                int want = LakeIce.stage(SnowUpdater.salt(level), p.getX(), p.getZ(), 1, LakeIce.frost(log, log.year(), log.now(), temps, cfg), cfg);
+                if (want == IceMath.NONE) helper.fail("winter here is not cold enough for this test", p);
+                helper.assertBlockState(new BlockPos(x, top, 1), s -> s == wet, () -> "the slab must stay as it was");
+                helper.assertBlockPresent(SlabIceBlock.of(want).getBlock(), new BlockPos(x, top + 1, 1));
+                helper.assertTrue(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()) == p.getY() + 1,
+                    "the slab must stay the column's surface");
+                // A far LoD (D19) gives the same, from the server's column and from one that lost its ice.
+                BlockPos base = helper.absolutePos(new BlockPos(x, 0, 1));
+                BlockState[] server = new BlockState[top + 3];
+                for (int y = 0; y < server.length; y++) server[y] = level.getBlockState(base.above(y));
+                BlockState[] bare = server.clone();
+                bare[top + 1] = Blocks.AIR.defaultBlockState();
+                for (BlockState[] col : new BlockState[][] {server.clone(), bare}) {
+                    LodColumn.update(sync, base.getX(), base.getZ(), col, base.getY(),
+                        y -> level.getNoiseBiome(base.getX() >> 2, y >> 2, base.getZ() >> 2), temps);
+                    helper.assertTrue(Arrays.equals(col, server), "LoD column differs from the server's: " + Arrays.toString(col));
+                }
+            }
+            helper.assertBlockPresent(Blocks.AIR, new BlockPos(6, top + 1, 1)); // a dry slab: no water, no ice
+            helper.setBlock(new BlockPos(4, top, 1), Blocks.STONE);
+            helper.assertBlockPresent(Blocks.AIR, new BlockPos(4, top + 1, 1)); // the slab went: its ice goes too
+
+            log.now().ticks()[EARLY_SPRING] = 8 * 24000;
+            for (LevelChunk c : chunks) SnowUpdater.update(level, c, true);
+            for (int x = 2; x <= 3; x++) {
+                helper.assertBlockPresent(Blocks.AIR, new BlockPos(x, top + 1, 1));
+                helper.assertBlockState(new BlockPos(x, top, 1), s -> s == wet, () -> "the slab must stay as it was");
+            }
         } finally {
             restore(log, saved, chunks);
         }

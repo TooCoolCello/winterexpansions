@@ -5,6 +5,7 @@ import com.winterexpansions.compat.SnowRealMagicCompat;
 import com.winterexpansions.core.IceMath;
 import com.winterexpansions.ice.LakeIce;
 import com.winterexpansions.ice.LakeIceBlock;
+import com.winterexpansions.ice.SlabIceBlock;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
@@ -60,7 +61,8 @@ public final class LodColumn {
 
         // ponytail: an SRM-covered plant above the ground has no block entity here, so it goes to air; its snow comes
         // back as vanilla snow. A covered fence or slab is the ground and keeps its LoD copy, stale when it thaws.
-        for (int i = g + 1; i < n; i++) if (col[i].is(Blocks.SNOW) || SnowRealMagicCompat.snowy(col[i])) col[i] = AIR;
+        for (int i = g + 1; i < n; i++)
+            if (col[i].is(Blocks.SNOW) || SnowRealMagicCompat.snowy(col[i]) || col[i].getBlock() instanceof SlabIceBlock) col[i] = AIR;
         if (col[g].getBlock() instanceof LakeIceBlock || col[g].is(Blocks.ICE) && waterUnder(col, g, maxDepth) < maxDepth)
             col[g] = WATER;
         int t = n - 1;
@@ -70,6 +72,7 @@ public final class LodColumn {
         boolean water = col[g].is(Blocks.WATER) && col[g].getFluidState().isSource();
         int stage = water ? sync.ice(x, z, depth(col, g, maxDepth), temps) : IceMath.NONE;
         if (stage != IceMath.NONE) col[g] = LakeIce.block(stage);
+        if (LakeIce.slabWater(col[g]) && g + 1 < n && col[g + 1].isAir()) col[g + 1] = SlabIceBlock.of(sync.ice(x, z, 1, temps)); // D33
 
         snow(col, g, sync.ground(x, z, temps, t > g, sync.groundCap(x, z, minY + g + 1, water, stage)));
         if (t > g) snow(col, t, sync.canopy(x, z, temps));

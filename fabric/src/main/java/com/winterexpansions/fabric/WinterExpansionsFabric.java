@@ -3,6 +3,7 @@ package com.winterexpansions.fabric;
 import com.winterexpansions.WinterExpansions;
 import com.winterexpansions.core.IceMath;
 import com.winterexpansions.ice.LakeIceBlock;
+import com.winterexpansions.ice.SlabIceBlock;
 import com.winterexpansions.snow.ChunkMarks;
 import com.winterexpansions.snow.SnowMark;
 import com.winterexpansions.snow.SnowSync;
@@ -18,6 +19,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 public final class WinterExpansionsFabric implements ModInitializer {
@@ -40,6 +42,8 @@ public final class WinterExpansionsFabric implements ModInitializer {
         });
         LakeIceBlock.thin = block("thin_ice", new LakeIceBlock(IceMath.THIN, LakeIceBlock.iceProperties()));
         LakeIceBlock.medium = block("medium_ice", new LakeIceBlock(IceMath.MEDIUM, LakeIceBlock.iceProperties()));
+        SlabIceBlock.thin = block("thin_slab_ice", new SlabIceBlock(IceMath.THIN, SlabIceBlock.iceProperties()));
+        SlabIceBlock.medium = block("medium_slab_ice", new SlabIceBlock(IceMath.MEDIUM, SlabIceBlock.iceProperties()));
         PayloadTypeRegistry.playS2C().register(SnowSync.TYPE, SnowSync.CODEC);
         ServerTickEvents.END_WORLD_TICK.register(SnowUpdater::tick);
         ServerChunkEvents.CHUNK_LOAD.register(SnowUpdater::onChunkLoad);
@@ -47,7 +51,7 @@ public final class WinterExpansionsFabric implements ModInitializer {
         ServerWorldEvents.UNLOAD.register((server, level) -> SnowUpdater.onLevelUnload(level));
     }
 
-    private static LakeIceBlock block(String name, LakeIceBlock block) {
+    private static <T extends Block> T block(String name, T block) {
         return Registry.register(BuiltInRegistries.BLOCK, ResourceLocation.fromNamespaceAndPath(WinterExpansions.MOD_ID, name), block);
     }
 }

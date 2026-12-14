@@ -460,3 +460,26 @@ Perf run (same run, microseconds per tick over 441 chunks, winter / spring): our
 vanilla snow 94 / 85, Serene Seasons' melt in spring 110. Ours is now about 2.5x vanilla snow, and in spring about
 vanilla snow plus Serene Seasons' melt, which ours replaces. Winter max tick 108 ms before, 1.5 ms after.
 `chunkIntervalTicks` stays 100 (200 would halve it again; a design choice for the user).
+
+### D33 — Water in a waterlogged bottom slab freezes with the lake (the user, 2026-12-13: "water with a half slab on the bottom half can freeze the top half where the water is"; D4, D5, D14, D19)
+Countered's Terrain Slabs rounds lake edges with waterlogged bottom slabs at the water line (only where the biome is not
+freezing at world generation, so with Serene Seasons in temperate biomes). Our lake ice skipped them: the column's top is
+a slab, not open water, so a frozen lake had a ring of open water. The slab must stay (it is the terrain), so its ice
+goes in the cell above.
+- `SlabIceBlock` (`thin_slab_ice`, `medium_slab_ice`): in the air cell over the slab, with its shape and model drawn
+  below its own cell (2 px or 8 px down), so its top is flush with the lake ice beside it. `forceSolidOff` and no fluid
+  keep it out of the heightmaps: the slab stays the column's surface and the updater's logic is unchanged. Solid ice
+  becomes medium here (the slab's half is all the water). Vanilla ice texture (D4); the model has top and bottom faces
+  only, since its sides meet lake ice, more slab ice or the shore.
+- The water counts as 1 deep, so it freezes with the shallowest water. Any waterlogged bottom slab counts, not only
+  Terrain Slabs' (the test uses oak slabs).
+- Thin has no collision (you step through onto the slab); medium is walked on. Steps and landings count on the slab
+  below (vanilla's on-position is 0.2 under the feet), so slab ice never cracks or breaks under a player or a boat.
+- It is replaceable (a block placed on the slab takes its cell) and goes when the slab under it stops being a
+  waterlogged bottom slab. It needs no iced bit: only the updater places it.
+- Snow: none lands on slab ice (the cell is not air). Terrain Slabs lets snow lie on slabs, and snow already on a slab
+  keeps its water open, as a player's block over water does. A fresh chunk gets its ice before its snow.
+- Far LoDs (D5, D19): `LodColumn` puts the same slab ice over the slab.
+Check: GameTest `slabWaterFreezesAndThaws` (wet slabs freeze at the 1-deep stage and stay the surface, a dry slab does
+not, ice goes with its slab, the LoD column matches with and without its ice, spring thaws it), green on both loaders
+and with SRM. In game (Eyes & Hands): the rim ice is flush with thin and medium lake ice, no seam.
