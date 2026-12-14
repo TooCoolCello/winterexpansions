@@ -3,27 +3,29 @@
 <!-- Overwritten by the handoff skill at the end of every session. Under 40 lines: facts and file paths, no history. -->
 
 ## Goal now
-Terrain Slabs support done (D33): water in waterlogged bottom slabs freezes with the lake. Waiting on Carson's A/B.
+Terrain Slabs support done: slab water freezes with the lake (D33), snow lies on the frozen rim (D34).
 
 ## Build
-OK: build (6s, 0 warnings). Gate green: test, NeoForge, Fabric, SRM GameTests (10 of 10 each). Pushed `77c7cc9`.
+OK: build (5s, 0 warnings). Gate green: test, NeoForge (twice), Fabric, SRM GameTests (10 of 10 each). Pushed `b36c762`.
 
 ## Done this session
-- D33 `ice/SlabIceBlock` (`thin_slab_ice`, `medium_slab_ice`): ice in the cell above a waterlogged bottom slab, shape
-  and model below its cell (flush with lake ice), `forceSolidOff` + `replaceable`, goes when its slab goes.
-- `LakeIce.slabWater`, depth 1 for slab water (0 when snow lies on it), own branch in `LakeIce.apply` (no iced bit).
-- `LodColumn` strips and re-adds slab ice. GameTest `slabWaterFreezesAndThaws` (both loaders).
-- Eyes & Hands look: `neoforge/versions/1.21.1/run-eyes/eyes/shots/slab_ice_rim.png` (flush, no seam).
+- D33 `ice/SlabIceBlock` (`thin_slab_ice`, `medium_slab_ice`): ice in the cell above a waterlogged bottom slab, drawn
+  below its cell (flush with lake ice), `forceSolidOff` + `replaceable`, goes when its slab goes.
+- D34 `SlabIceBlock.SNOW` 0..8: snow on rim ice, multipart blockstate with vanilla snow models; moved by
+  `SnowUpdater.apply`, kept by `LakeIce.apply`, mirrored in `LodColumn.snow`. `canHoldSnow` is false on open slab water.
+- `lightKeepsSnowAndIceAway` resets its spots at tick 10 (another test's winter on a shared chunk made it flaky).
+- Eyes & Hands: `neoforge/versions/1.21.1/run-eyes/eyes/shots/slab_ice_snow_rim.png` (snow 0..8 on rim ice).
 
 ## Next up
-1. Carson's answer on rim snow (below); B means snow on slab ice: `SnowUpdater.apply` + `canHoldSnow`, `LodColumn.snow`.
-2. Carson: in-game look with Terrain Slabs installed (not in the dev runs). Jump seasons slowly (D31).
-3. Maybe option 5 (more winter features): art proposal to Carson first (`docs/ART.md`).
+1. Carson: in-game look with Terrain Slabs installed (not in the dev runs). Jump seasons slowly (D31).
+2. Maybe option 5 (more winter features): art proposal to Carson first (`docs/ART.md`).
 
 ## Traps & decisions
 - Gate: `gb test`, `gb :neoforge:1.21.1:runGameTestServer`, `gb :fabric:1.21.1:runGameTestServer`,
   `gb :neoforge:1.21.1:runGameTestServerSrm`, `gb build`.
 - Slab ice is not in MOTION_BLOCKING: groundY is its cell, the slab is the surface. Keep `forceSolidOff`.
+- Rim snow is not `Blocks.SNOW`: packed paths (D29) and SRM skip it on purpose (`SnowUpdater` srmSpot guard).
+- GameTests share chunks and the WeatherLog: a test that waits ticks must reset its own spots first.
 - Every snow speedup must be bit-identical: server and LoD clients compute the same layers.
 - Anything through the level from SnowUpdater can load chunks: SRM `setChanged` reads 2 blocks out (D32).
 - JFR never samples our code on this rig; use `-PperfSplit`. Its numbers are inflated: final numbers without it.
@@ -36,5 +38,4 @@ OK: build (6s, 0 warnings). Gate green: test, NeoForge, Fabric, SRM GameTests (1
 - Keep Stonecutter's active version `1.21.1` when committing.
 
 ## Open questions for Carson
-- Rim snow: A) the frozen slab rim stays bare ice (now), or B) snow lies on it like on solid lake ice?
 - More saving wanted? `chunkIntervalTicks` 100 -> 200 halves our cost; snow then changes every 10 s, not 5 s.
