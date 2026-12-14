@@ -8,7 +8,7 @@ File: `config/winterexpansions.json` (comments allowed). Read when the server st
 | `replaceVanillaSnow` | `true` | Stop vanilla's precipitation snow (ServerLevel.tickPrecipitation): this mod places all snow. Cauldron filling stays vanilla. |
 | `replaceVanillaFreeze` | `true` | Stop vanilla's precipitation freezing (ServerLevel.tickPrecipitation): this mod freezes lakes in stages (D4). |
 | `replaceSereneSeasonsMelt` | `true` | Stop Serene Seasons' random snow melt (RandomUpdateHandler.meltInChunk), and its ice melt on lake ice this mod froze. |
-| `rateScale` | `0.1` | Snowfall speed against vanilla's 1 layer per 4096 snowing ticks per column (at randomTickSpeed 3). 0.1 = snow builds over a whole winter. |
+| `rateScale` | `0.3` | Snowfall speed against vanilla's 1 layer per 4096 snowing ticks per column (at randomTickSpeed 3). 0.3 = about half the open ground white after one snowy day. |
 | `meltScale` | `1.0` | Melt speed against Serene Seasons' melt_percent x melt_rolls of the sub-season. |
 | `maxLayers` | `8` | Most snow layers on open ground on peaks, from y 168 up (1-8). Between y 72 and 168 it rises evenly from valleyLayers. |
 | `valleyLayers` | `2` | Most snow layers on open ground in valleys, up to y 72 (1 to maxLayers). |

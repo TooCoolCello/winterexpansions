@@ -143,3 +143,6 @@ Read by grep or from the bottom, never whole.
 - 2026-12-13 Rim snow (D34): `SlabIceBlock.SNOW` 0..8 (multipart, vanilla snow models), `SnowUpdater.apply`/`LakeIce.apply`/
   `LodColumn.snow` move it; no snow on open slab water. Light GameTest made order-proof. 10 of 10 green, both loaders
   and SRM. Eyes & Hands: snow sits on the rim ice.
+- 2026-12-13 Faster snow (D35): `rateScale` default 0.3 (`SnowConfig`, CONFIG_REFERENCE.md). Mountain "rain sound, no
+  rain" traced to Pretty Rain clamping particles to `cloudHeight` 191 (not this mod); AIFIX `prettyrain-client.toml`
+  `spawnAboveClouds = true` (Cirrus's top layer is y 320, past Pretty Rain's 256 limit).

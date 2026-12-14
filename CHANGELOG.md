@@ -44,5 +44,7 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.263 or newer, or Fabric
   time, and far LoDs, show that leftover snow too. (D31)
 
 ### Changed
+- Snow builds three times as fast (`rateScale` 0.1 to 0.3): about half the open ground is white after the first snowy
+  day, and valleys fill within a few days. An existing `config/winterexpansions.json` keeps its own value. (D35)
 
 ### Fixed

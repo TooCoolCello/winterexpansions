@@ -26,8 +26,8 @@ public final class SnowConfig {
     @Doc("Stop Serene Seasons' random snow melt (RandomUpdateHandler.meltInChunk), and its ice melt on lake ice this mod froze.")
     public boolean replaceSereneSeasonsMelt = true;
 
-    @Doc("Snowfall speed against vanilla's 1 layer per 4096 snowing ticks per column (at randomTickSpeed 3). 0.1 = snow builds over a whole winter.")
-    public double rateScale = 0.1;
+    @Doc("Snowfall speed against vanilla's 1 layer per 4096 snowing ticks per column (at randomTickSpeed 3). 0.3 = about half the open ground white after one snowy day.")
+    public double rateScale = 0.3;
 
     @Doc("Melt speed against Serene Seasons' melt_percent x melt_rolls of the sub-season.")
     public double meltScale = 1.0;

@@ -500,3 +500,9 @@ the spring thaw; green on both loaders and with SRM. In game (Eyes & Hands, NeoF
 ice at the lake ice's height.
 Also: `lightKeepsSnowAndIceAway` resets its own spots before its winter. Another test's winter on a shared chunk could
 reach them before the glowstone light did (seen once).
+### D35 — Snow builds three times as fast (the user, 2026-12-13: "option B"; D3, D9)
+The user found snow slow to gather. Default `rateScale` 0.1 to 0.3: one layer per about 13,650 snowing ticks a column.
+With Serene Seasons' winter weather (clear spells 12k-36k ticks, rain 12k-24k: snowing about 43% of the time), one
+snowy day gives about 0.75 expected layers (about 47% bare, e^-0.75); an early winter sub-season about 6 (valleys reach
+their cap of 2). Picked over 0.1 (78% bare after a day) and 0.5 (28%). The config file is never rewritten, so a file
+written before keeps its 0.1: the user's AIFIX client file was set by hand; the server's waits on the user.
