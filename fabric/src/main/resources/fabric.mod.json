@@ -3,7 +3,14 @@
   "id": "${mod_id}",
   "version": "${mod_version}",
   "name": "${mod_name}",
-  "description": "Winter everywhere: deterministic snow buildup, drifts and staged lake ice, on top of Serene Seasons.",
+  "description": "Real winters on top of Serene Seasons: snow that builds up and drifts, lakes that freeze in stages, and far LoDs that show it.",
+  "authors": [
+    "TooCoolCello"
+  ],
+  "contact": {
+    "sources": "https://github.com/TooCoolCello/winterexpansions",
+    "issues": "https://github.com/TooCoolCello/winterexpansions/issues"
+  },
   "license": "${mod_license}",
   "environment": "*",
   "entrypoints": {
@@ -26,5 +33,10 @@
     "minecraft": "${minecraft_version}",
     "sereneseasons": ">=${serene_seasons_version}",
     "java": ">=${java_version}"
+  },
+  "suggests": {
+    "voxy": "*",
+    "distanthorizons": "*",
+    "snowrealmagic": "*"
   }
 }

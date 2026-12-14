@@ -54,7 +54,7 @@ Each entry: the symptom in bold, the D number, what is known (numbers, when it h
   private per-level insert). Worldgen snow can differ by a layer from the server's. Natural vanilla ice on shallow water
   follows the lake-ice rules far away (it may show as water in a thaw). A chunk Voxy takes in between our re-read and our
   write loses to the far snow until the next pass.
-- (·) **Distant Horizons far snow is slow at DH's default distance** (D21, D22): a full pass covers about 63 M columns and
+- (Â·) **Distant Horizons far snow is slow at DH's default distance** (D21, D22): a full pass covers about 63 M columns and
   takes about 80 s on one background thread (and DH's own pool for the writes), so during snowfall the horizon lags by a
   minute or two and the thread is busy for most of each minute. Measured cost: no FPS lost, about 2.5 cores while a pass
   runs (D23).

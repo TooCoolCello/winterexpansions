@@ -146,3 +146,6 @@ Read by grep or from the bottom, never whole.
 - 2026-12-13 Faster snow (D35): `rateScale` default 0.3 (`SnowConfig`, CONFIG_REFERENCE.md). Mountain "rain sound, no
   rain" traced to Pretty Rain clamping particles to `cloudHeight` 191 (not this mod); AIFIX `prettyrain-client.toml`
   `spawnAboveClouds = true` (Cirrus's top layer is y 320, past Pretty Rain's 256 limit).
+- 2026-12-14 Release prep: README written from the real features (season command, main config keys, optional
+  mods); `fabric.mod.json` and `neoforge.mods.toml` get authors, GitHub links and a plain description, Fabric
+  `suggests` Voxy, DH, SRM; KNOWN_ISSUES bullet byte fixed. Icon and Modrinth page wait on the user.

@@ -1,12 +1,15 @@
 modLoader = "javafml"
 loaderVersion = "[4,)"
 license = "${mod_license}"
+issueTrackerURL = "https://github.com/TooCoolCello/winterexpansions/issues"
 
 [[mods]]
 modId = "${mod_id}"
 version = "${mod_version}"
 displayName = "${mod_name}"
-description = '''Winter everywhere: deterministic snow buildup, drifts and staged lake ice, on top of Serene Seasons.'''
+authors = "TooCoolCello"
+displayURL = "https://github.com/TooCoolCello/winterexpansions"
+description = '''Real winters on top of Serene Seasons: snow that builds up and drifts, lakes that freeze in stages, and far LoDs that show it.'''
 
 [[dependencies.${mod_id}]]
 modId = "neoforge"
