@@ -10,7 +10,7 @@ OK: runGameTestServer (20s, 0 warnings): 10 of 10 on NeoForge and Fabric; `gb te
 
 ## Done this session
 - D35 `SnowConfig.rateScale` default 0.1 -> 0.3 (CONFIG_REFERENCE.md regenerated). Old config files keep their value:
-  AIFIX client `config/winterexpansions.json` set to 0.3 by hand; the server's file is not (pterodactyl MCP TLS error).
+  AIFIX client `config/winterexpansions.json` set to 0.3 by hand; the server gets it with Carson's next pack update.
 - Mountain "rain sound, no rain": Pretty Rain clamps particles to its `cloudHeight` 191; sound has no clamp. Not ours.
   AIFIX `config/prettyrain-client.toml` `spawnAboveClouds = true` (Cirrus top layer y 320 > Pretty Rain's max 256).
 - D33 `ice/SlabIceBlock` (`thin_slab_ice`, `medium_slab_ice`): ice in the cell above a waterlogged bottom slab, drawn
@@ -42,5 +42,4 @@ OK: runGameTestServer (20s, 0 warnings): 10 of 10 on NeoForge and Fabric; `gb te
 - Keep Stonecutter's active version `1.21.1` when committing.
 
 ## Open questions for Carson
-- Server `config/winterexpansions.json` still says `rateScale` 0.1: set it to 0.3 (pterodactyl MCP failed: TLS cert).
 - More saving wanted? `chunkIntervalTicks` 100 -> 200 halves our cost; snow then changes every 10 s, not 5 s.
