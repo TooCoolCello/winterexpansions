@@ -68,6 +68,7 @@ tasks.jar {
     from(provider { bundle.map { zipTree(it) } }) {
         exclude("META-INF/MANIFEST.MF", "architectury.common.json")
     }
+    from(rootProject.file("LICENSE"))
     duplicatesStrategy = DuplicatesStrategy.FAIL
 }
 

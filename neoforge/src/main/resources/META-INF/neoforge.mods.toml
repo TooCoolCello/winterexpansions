@@ -8,6 +8,7 @@ modId = "${mod_id}"
 version = "${mod_version}"
 displayName = "${mod_name}"
 authors = "TooCoolCello"
+logoFile = "assets/winterexpansions/icon.png"
 displayURL = "https://github.com/TooCoolCello/winterexpansions"
 description = '''Real winters on top of Serene Seasons: snow that builds up and drifts, lakes that freeze in stages, and far LoDs that show it.'''
 

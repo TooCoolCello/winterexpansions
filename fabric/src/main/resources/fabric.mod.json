@@ -12,6 +12,7 @@
     "issues": "https://github.com/TooCoolCello/winterexpansions/issues"
   },
   "license": "${mod_license}",
+  "icon": "assets/winterexpansions/icon.png",
   "environment": "*",
   "entrypoints": {
     "main": [
