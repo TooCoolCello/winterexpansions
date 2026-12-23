@@ -1,9 +1,9 @@
 {
   "mcpServers": {
     "minecraft-dev": {
-      "command": "C:\\Users\\Carson\\AppData\\Roaming\\fnm\\node-versions\\v22.23.3\\installation\\node.exe",
+      "command": "C:\\Program Files\\nodejs\\node.exe",
       "args": [
-        "C:\\Users\\Carson\\AppData\\Roaming\\fnm\\node-versions\\v22.23.3\\installation\\node_modules\\@mcdxai\\minecraft-dev-mcp\\dist\\index.js"
+        "C:\\Users\\Carson\\tools\\minecraft-dev-launch.mjs"
       ]
     },
     "blockbench": {
