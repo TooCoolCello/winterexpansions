@@ -6,6 +6,7 @@
   "mixins": [
     "BiomeAccessor",
     "GrassUnderSnowMixin",
+    "SableBlockChangeMixin",
     "SereneMeltMixin",
     "SnowOnIceMixin",
     "SnowTrampleMixin",

@@ -506,3 +506,17 @@ With Serene Seasons' winter weather (clear spells 12k-36k ticks, rain 12k-24k: s
 snowy day gives about 0.75 expected layers (about 47% bare, e^-0.75); an early winter sub-season about 6 (valleys reach
 their cap of 2). Picked over 0.1 (78% bare after a day) and 0.5 (28%). The config file is never rewritten, so a file
 written before keeps its 0.1: the user's AIFIX client file was set by hand; the server's waits on the user.
+
+### D36 — No Sable physics for snow at the edge of the loaded area (server hang, 2026-12-24; D8, D26, D32)
+Seen in the user's pack: a singleplayer world with Sable froze for good while flying in winter. The chunk catch-up runs in
+the chunk load event and writes snow with `LevelChunk.setBlockState`. Sable hooks that call and reads the blocks up to two
+away through the level (`SableCommonEvents.handleBlockChange`), so at a chunk's edge it loaded the chunk next door on the
+server thread, whose own catch-up loaded the next one, and so on until the thread waited for itself.
+- `SnowUpdater.set` marks a write made while a chunk loads, or one with a chunk within two blocks that is not loaded
+  (`surroundingsLoaded`, the check `srm()` got in D32). `SableBlockChangeMixin` leaves the physics part out for those.
+- Physics loses nothing: Sable takes in a chunk only once it ticks blocks (all its neighbours are loaded), each section
+  whole. Blocks inside a ship's own chunks keep the call.
+- `require` stays 1: a Sable that renames the method must fail at start, not hang a world later.
+Rejected: queuing the snow until all neighbours are loaded (every chunk would show bare first, D8).
+Check: a scripted flight in the user's pack (winter, new terrain) that hung before. No GameTest: Sable is not on the test
+class path.

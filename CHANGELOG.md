@@ -48,3 +48,4 @@ The first release, for Minecraft 1.21.1 on NeoForge 21.1.263 or newer, or Fabric
   day, and valleys fill within a few days. An existing `config/winterexpansions.json` keeps its own value. (D35)
 
 ### Fixed
+- With Sable, the world no longer freezes when chunks with snow load in winter. (D36)

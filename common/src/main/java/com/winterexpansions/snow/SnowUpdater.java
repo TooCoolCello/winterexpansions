@@ -421,11 +421,7 @@ public final class SnowUpdater {
         // level: a chunk there that is not loaded would be loaded from disk on the server thread, a 100 ms stall (D32).
         // ponytail: such a spot (at the edge of the loaded area) loses this change and lags by it until the thaw takes it to
         // 0; queue it until the neighbour loads if players ever notice
-        var chunks = level.getChunkSource();
-        int cx = pos.getX() >> 4, cz = pos.getZ() >> 4;
-        if (chunks.getChunkNow((pos.getX() - 2) >> 4, cz) == null || chunks.getChunkNow((pos.getX() + 2) >> 4, cz) == null
-            || chunks.getChunkNow(cx, (pos.getZ() - 2) >> 4) == null || chunks.getChunkNow(cx, (pos.getZ() + 2) >> 4) == null)
-            return false;
+        if (!surroundingsLoaded(level, pos)) return false;
         int layers = SnowRealMagicCompat.apply(level, pos, delta, cap);
         if (layers < 0) return false;
         record(chunk, pos, changes);
@@ -436,9 +432,33 @@ public final class SnowUpdater {
         return true;
     }
 
+    /** Every chunk within two blocks of {@code pos} is loaded, so reading there cannot load one on the server thread. */
+    private static boolean surroundingsLoaded(Level level, BlockPos pos) {
+        for (int dx = -2; dx <= 2; dx += 4)
+            for (int dz = -2; dz <= 2; dz += 4)
+                if (level.getChunkSource().getChunkNow((pos.getX() + dx) >> 4, (pos.getZ() + dz) >> 4) == null) return false;
+        return true;
+    }
+
+    private static boolean atLoadEdge; // server thread only
+
+    /**
+     * True while {@link #set} writes into a chunk that is still loading, or beside one that is not loaded: nothing hooked
+     * into the chunk's block changes may read the blocks around it through the level (D36).
+     */
+    public static boolean atLoadEdge() {
+        return atLoadEdge;
+    }
+
     /** @param changes where a live chunk's changes are collected for its players; null while the chunk loads */
     public static void set(LevelChunk chunk, BlockPos pos, BlockState state, Int2ObjectOpenHashMap<ShortSet> changes) {
-        chunk.setBlockState(pos, state, false);
+        boolean outer = atLoadEdge;
+        atLoadEdge = changes == null || !surroundingsLoaded(chunk.getLevel(), pos);
+        try {
+            chunk.setBlockState(pos, state, false);
+        } finally {
+            atLoadEdge = outer;
+        }
         record(chunk, pos, changes);
     }
 

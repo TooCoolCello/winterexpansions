@@ -149,3 +149,5 @@ Read by grep or from the bottom, never whole.
 - 2026-12-14 Release prep: README written from the real features (season command, main config keys, optional
   mods); `fabric.mod.json` and `neoforge.mods.toml` get authors, GitHub links and a plain description, Fabric
   `suggests` Voxy, DH, SRM; KNOWN_ISSUES bullet byte fixed. Icon and Modrinth page wait on the user.
+- 2026-12-24 Sable hang (D36): snow written while a chunk loads made Sable's block change hook load the next chunk on the
+  server thread, without end. `SableBlockChangeMixin` + `SnowUpdater.atLoadEdge`; `srm()` shares `surroundingsLoaded`.
